@@ -2,18 +2,20 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Briefcase,
   Building2,
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
   Circle,
+  Clock,
   Coffee,
   Ghost,
   Palmtree,
   Plane,
+  ShieldCheck,
   Sparkles,
   Umbrella,
+  XCircle,
 } from 'lucide-react';
 import { getHolidayName } from '@/lib/holidays';
 import {
@@ -39,7 +41,7 @@ interface CalendarPanelProps {
   mood: MascotMood;
   onPrevPeriod: () => void;
   onNextPeriod: () => void;
-  onToggleWfo: (dateKey: string) => void;
+  onToggleAtOffice: (dateKey: string) => void;
   onSetDayStatus: (dateKey: string, status: DayStatus | null) => void;
 }
 
@@ -52,7 +54,7 @@ interface ContextMenuState {
   y: number;
 }
 
-function getPlannedIcon(theme: ThemeId, className = 'w-4 h-4') {
+function getAtOfficeIcon(theme: ThemeId, className = 'w-4 h-4') {
   if (theme === 'wfc') return <Coffee className={className} />;
   if (theme === 'wfa') return <Palmtree className={className} />;
   if (theme === 'halloween') return <Ghost className={className} />;
@@ -67,7 +69,7 @@ export function CalendarPanel({
   mood,
   onPrevPeriod,
   onNextPeriod,
-  onToggleWfo,
+  onToggleAtOffice,
   onSetDayStatus,
 }: CalendarPanelProps) {
   const themeMeta = THEMES[theme];
@@ -96,7 +98,7 @@ export function CalendarPanel({
 
   const openContextMenuAt = (dateKey: string, date: Date, clientX: number, clientY: number) => {
     const x = Math.min(clientX, window.innerWidth - 205);
-    const y = Math.min(clientY, window.innerHeight - 190);
+    const y = Math.min(clientY, window.innerHeight - 280);
     setContextMenu({ dateKey, date, x, y });
   };
 
@@ -118,7 +120,7 @@ export function CalendarPanel({
             type="button"
             className="period-nav-btn"
             onClick={onPrevPeriod}
-            aria-label="Previous period"
+            aria-label="Previous month"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -130,7 +132,7 @@ export function CalendarPanel({
             type="button"
             className="period-nav-btn"
             onClick={onNextPeriod}
-            aria-label="Next period"
+            aria-label="Next month"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -157,27 +159,37 @@ export function CalendarPanel({
           const holidayName = getHolidayName(dateKey);
 
           let cellClass = 'available';
-          let tooltipLabel = formatTooltipDate(date);
+          let tooltipLabel = `${formatTooltipDate(date)} — Unassigned`;
           let icon: React.ReactNode = <Circle className="w-3.5 h-3.5 opacity-30" />;
 
           if (slot.isWeekend) {
             cellClass = 'weekend';
             tooltipLabel = `${formatTooltipDate(date)} — Weekend`;
             icon = null;
-          } else if (status === 'WFO') {
-            cellClass = 'wfo';
-            tooltipLabel = `${formatTooltipDate(date)} — Planned WFO`;
-            icon = getPlannedIcon(theme, 'w-4 h-4');
+          } else if (status === 'At Office') {
+            cellClass = 'at-office';
+            tooltipLabel = `${formatTooltipDate(date)} — At Office`;
+            icon = getAtOfficeIcon(theme, 'w-4 h-4');
+          } else if (status === 'Exception') {
+            cellClass = 'exception';
+            tooltipLabel = `${formatTooltipDate(date)} — Exception`;
+            icon = <ShieldCheck className="w-4 h-4" />;
           } else if (status === 'Leave') {
             cellClass = 'leave';
             tooltipLabel = `${formatTooltipDate(date)} — Leave`;
             icon = <Plane className="w-4 h-4" />;
+          } else if (status === 'Half Day Leave') {
+            cellClass = 'half-day';
+            tooltipLabel = `${formatTooltipDate(date)} — Half Day Leave`;
+            icon = <Clock className="w-4 h-4" />;
+          } else if (status === 'No Show') {
+            cellClass = 'no-show';
+            tooltipLabel = `${formatTooltipDate(date)} — No Show`;
+            icon = <XCircle className="w-4 h-4" />;
           } else if (status === 'Holiday') {
             cellClass = 'holiday';
             tooltipLabel = `${formatTooltipDate(date)} — ${holidayName ?? 'Holiday'}`;
             icon = <Sparkles className="w-4 h-4" />;
-          } else {
-            tooltipLabel = `${formatTooltipDate(date)} — Available`;
           }
 
           return (
@@ -188,7 +200,7 @@ export function CalendarPanel({
               className={`calendar-cell ${cellClass}`}
               onClick={() => {
                 if (!slot.isWeekend) {
-                  onToggleWfo(dateKey);
+                  onToggleAtOffice(dateKey);
                 }
               }}
               onContextMenu={(e) => {
@@ -226,24 +238,32 @@ export function CalendarPanel({
 
       <div className="legend-bar">
         <span className="legend-item">
-          <span style={{ color: 'var(--color-indigo)' }}>{getPlannedIcon(theme, 'w-3.5 h-3.5')}</span>
-          <span>{themeMeta.legend.planned}</span>
+          <span style={{ color: 'var(--color-indigo)' }}>{getAtOfficeIcon(theme, 'w-3.5 h-3.5')}</span>
+          <span>At Office</span>
         </span>
         <span className="legend-item">
-          <Circle className="w-3.5 h-3.5 opacity-45" />
-          <span>{themeMeta.legend.available}</span>
+          <ShieldCheck className="w-3.5 h-3.5" style={{ color: '#047857' }} />
+          <span>Exception</span>
         </span>
         <span className="legend-item">
           <Plane className="w-3.5 h-3.5" style={{ color: '#d97706' }} />
-          <span>{themeMeta.legend.leave}</span>
+          <span>Leave</span>
+        </span>
+        <span className="legend-item">
+          <Clock className="w-3.5 h-3.5" style={{ color: '#0369a1' }} />
+          <span>Half Day Leave</span>
+        </span>
+        <span className="legend-item">
+          <XCircle className="w-3.5 h-3.5" style={{ color: '#b91c1c' }} />
+          <span>No Show</span>
         </span>
         <span className="legend-item">
           <Sparkles className="w-3.5 h-3.5" style={{ color: '#e11d48' }} />
-          <span>{themeMeta.legend.holiday}</span>
+          <span>Holiday</span>
         </span>
         <span className="legend-item">
           <Umbrella className="w-3.5 h-3.5 opacity-55" />
-          <span>{themeMeta.legend.weekend}</span>
+          <span>Weekend</span>
         </span>
       </div>
 
@@ -271,12 +291,23 @@ export function CalendarPanel({
             type="button"
             className="context-menu-item"
             onClick={() => {
-              onSetDayStatus(contextMenu.dateKey, 'WFO');
+              onSetDayStatus(contextMenu.dateKey, 'At Office');
               setContextMenu(null);
             }}
           >
-            <Briefcase className="w-4 h-4" style={{ color: 'var(--color-indigo)' }} />
-            <span>Plan WFO</span>
+            <Building2 className="w-4 h-4" style={{ color: 'var(--color-indigo)' }} />
+            <span>At Office</span>
+          </button>
+          <button
+            type="button"
+            className="context-menu-item"
+            onClick={() => {
+              onSetDayStatus(contextMenu.dateKey, 'Exception');
+              setContextMenu(null);
+            }}
+          >
+            <ShieldCheck className="w-4 h-4" style={{ color: '#047857' }} />
+            <span>Exception</span>
           </button>
           <button
             type="button"
@@ -287,7 +318,29 @@ export function CalendarPanel({
             }}
           >
             <Plane className="w-4 h-4" style={{ color: '#d97706' }} />
-            <span>Mark as Leave</span>
+            <span>Leave</span>
+          </button>
+          <button
+            type="button"
+            className="context-menu-item"
+            onClick={() => {
+              onSetDayStatus(contextMenu.dateKey, 'Half Day Leave');
+              setContextMenu(null);
+            }}
+          >
+            <Clock className="w-4 h-4" style={{ color: '#0369a1' }} />
+            <span>Half Day Leave</span>
+          </button>
+          <button
+            type="button"
+            className="context-menu-item"
+            onClick={() => {
+              onSetDayStatus(contextMenu.dateKey, 'No Show');
+              setContextMenu(null);
+            }}
+          >
+            <XCircle className="w-4 h-4" style={{ color: '#b91c1c' }} />
+            <span>No Show</span>
           </button>
           <button
             type="button"
@@ -298,7 +351,7 @@ export function CalendarPanel({
             }}
           >
             <Sparkles className="w-4 h-4" style={{ color: '#e11d48' }} />
-            <span>Mark as Holiday</span>
+            <span>Holiday</span>
           </button>
           <button
             type="button"

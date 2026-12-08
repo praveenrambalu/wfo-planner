@@ -1,6 +1,12 @@
 export type ThemeId = 'default' | 'wfc' | 'wfa' | 'wfo' | 'halloween';
 
-export type DayStatus = 'WFO' | 'Leave' | 'Holiday';
+export type DayStatus =
+  | 'At Office'
+  | 'Exception'
+  | 'Leave'
+  | 'Half Day Leave'
+  | 'No Show'
+  | 'Holiday';
 
 export type MascotMood = 'happy' | 'cautious' | 'warned';
 
@@ -24,10 +30,14 @@ export interface EvaluationCycleInfo {
 
 export interface PeriodMetrics {
   totalWeekdays: number;
-  leaveDays: number;
   holidayDays: number;
-  workingDays: number; // totalWeekdays - leaveDays - holidayDays
-  plannedDays: number;
+  workingDays: number; // totalWeekdays - holidayDays
+  atOfficeDays: number;
+  exceptionDays: number;
+  leaveDays: number;
+  halfDayLeaveDays: number;
+  attendedDays: number; // At Office + Exception + Leave + Half Day Leave
+  noShowDays: number;
   wfoPct: number;
   bonusPct: number;
   isCompliant: boolean;
@@ -40,8 +50,9 @@ export interface MonthEvaluationItem {
 }
 
 export interface CycleEvaluation {
-  quarterPlanned: number;
+  quarterAttended: number;
   quarterWorkingDays: number;
+  quarterNoShow: number;
   quarterPct: number;
   bonusPct: number;
   anticipatedBonus: number;

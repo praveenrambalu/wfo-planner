@@ -26,31 +26,31 @@ export function ResultsPanel({
   evaluation,
   onSelectPeriod,
 }: ResultsPanelProps) {
-  let headline = 'All office days planned';
-  let subtitle = 'Full attendance for this month.';
+  let headline = 'Full attendance';
+  let subtitle = 'All working days counted as attended (allowance gain).';
 
-  if (metrics.plannedDays === 0 && metrics.workingDays > 0) {
-    headline = 'No office days planned yet';
-    subtitle = 'Click working days on the calendar to start planning.';
-  } else if (metrics.plannedDays < metrics.workingDays) {
-    headline = `${metrics.plannedDays} / ${metrics.workingDays} Office Days Planned`;
+  if (metrics.attendedDays === 0 && metrics.workingDays > 0) {
+    headline = 'No attendance recorded';
+    subtitle = 'Click working days on the calendar to mark attendance.';
+  } else if (metrics.attendedDays < metrics.workingDays) {
+    headline = `${metrics.attendedDays} / ${metrics.workingDays} Office Days Attended`;
     subtitle = metrics.isCompliant
-      ? 'Meets minimum 60% WFO compliance'
-      : 'Below 60% minimum WFO threshold';
+      ? 'Meets minimum 60% attendance compliance'
+      : 'Below 60% minimum attendance threshold';
   }
 
   const evalBadgeLabel = evaluation.isCompliant ? 'Compliant' : 'Non-Compliant';
 
   const evalCalloutText = evaluation.isCompliant
-    ? `Quota met — meal allowance safe! (${evaluation.bonusPct}% bonus tier)`
-    : 'Non-Compliant — reach at least 60% WFO across the quarter.';
+    ? `Quota met — allowance safe! (${evaluation.bonusPct}% bonus tier)`
+    : 'Non-Compliant — reach at least 60% attendance across the quarter.';
 
   return (
     <aside className="card results-panel-container">
       <h2 className="panel-heading">Overview &amp; Results</h2>
 
       <div>
-        <span className="field-label">MONTHLY QUOTA</span>
+        <span className="field-label">MONTHLY ATTENDANCE</span>
 
         <div className="flex items-start justify-between gap-3 mb-3">
           <div>
@@ -66,7 +66,7 @@ export function ResultsPanel({
               className="text-[10px] font-extrabold tracking-wider mt-1"
               style={{ color: 'var(--text-muted)' }}
             >
-              WFO
+              ATTENDED
             </div>
           </div>
         </div>
@@ -84,7 +84,15 @@ export function ResultsPanel({
             <span className="font-bold">{metrics.workingDays} days</span>
           </div>
           <div className="flex items-center justify-between text-xs">
-            <span style={{ color: 'var(--text-muted)' }}>Status:</span>
+            <span style={{ color: 'var(--text-muted)' }}>Attended (Gain):</span>
+            <span className="font-bold">{metrics.attendedDays} days</span>
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span style={{ color: 'var(--text-muted)' }}>No Show (Loss):</span>
+            <span className="font-bold">{metrics.noShowDays} days</span>
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span style={{ color: 'var(--text-muted)' }}>Compliance:</span>
             <span
               className="font-bold"
               style={{
@@ -99,11 +107,11 @@ export function ResultsPanel({
 
           {metrics.isCompliant ? (
             <div className="status-banner safe">
-              <span>Quota met — meal allowance safe!</span>
+              <span>Quota met — allowance safe!</span>
             </div>
           ) : (
             <div className="status-banner danger">
-              <span>Non-Compliant — below 60% WFO</span>
+              <span>Non-Compliant — attendance miss (below 60%)</span>
             </div>
           )}
         </div>
@@ -133,9 +141,9 @@ export function ResultsPanel({
 
         <div className="flex items-end justify-between gap-2 mb-2">
           <div>
-            <div className="text-xs font-extrabold">Quarterly WFO</div>
+            <div className="text-xs font-extrabold">Quarterly Attendance</div>
             <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              {evaluation.quarterPlanned} / {evaluation.quarterWorkingDays} working days
+              {evaluation.quarterAttended} / {evaluation.quarterWorkingDays} working days
             </div>
           </div>
           <div className="text-lg font-extrabold leading-none">{evaluation.quarterPct}%</div>
@@ -168,7 +176,10 @@ export function ResultsPanel({
             </span>
           </div>
 
-          <div className="flex flex-col gap-1 pt-1 border-t" style={{ borderColor: 'var(--divider-color)' }}>
+          <div
+            className="flex flex-col gap-1 pt-1 border-t"
+            style={{ borderColor: 'var(--divider-color)' }}
+          >
             {BONUS_TIERS.map((tier) => {
               const isActiveTier = evaluation.bonusPct === tier.bonusPct;
               return (

@@ -1,14 +1,24 @@
 'use client';
 
 import React from 'react';
-import { Calendar, Check, Coins, Copy, Download, Plane, RotateCcw } from 'lucide-react';
+import {
+  Building2,
+  Calendar,
+  Check,
+  Coins,
+  Copy,
+  Download,
+  RotateCcw,
+  XCircle,
+} from 'lucide-react';
 import { SELECTABLE_THEMES, THEMES } from '@/lib/themes';
 import { ThemeId } from '@/lib/types';
 import { MascotThumbnail } from './MascotIllustration';
 
 interface SettingsPanelProps {
   bonusAmount: number;
-  leaveCount: number;
+  attendedCount: number;
+  noShowCount: number;
   holidayCount: number;
   theme: ThemeId;
   copied: boolean;
@@ -22,7 +32,8 @@ interface SettingsPanelProps {
 
 export function SettingsPanel({
   bonusAmount,
-  leaveCount,
+  attendedCount,
+  noShowCount,
   holidayCount,
   theme,
   copied,
@@ -60,25 +71,34 @@ export function SettingsPanel({
         </div>
       </div>
 
-      <div className="mb-4">
-        <span className="field-label">LEAVE DAYS</span>
+      <div className="mb-3">
+        <span className="field-label">OFFICE DAYS ATTENDED</span>
         <div className="readout-box">
-          <Plane className="w-4 h-4 shrink-0" style={{ color: 'var(--color-warning)' }} />
-          <span>{leaveCount} selected</span>
+          <Building2 className="w-4 h-4 shrink-0" style={{ color: 'var(--color-success)' }} />
+          <span>{attendedCount} days (Gain)</span>
+        </div>
+      </div>
+
+      <div className="mb-3">
+        <span className="field-label field-label-danger">NO SHOW</span>
+        <div className="readout-box">
+          <XCircle className="w-4 h-4 shrink-0" style={{ color: 'var(--color-danger)' }} />
+          <span>{noShowCount} days (Loss)</span>
         </div>
       </div>
 
       <div className="mb-4">
-        <span className="field-label field-label-danger">HOLIDAYS</span>
+        <span className="field-label">HOLIDAYS</span>
         <div className="readout-box">
-          <Calendar className="w-4 h-4 shrink-0" style={{ color: 'var(--color-danger)' }} />
-          <span>{holidayCount} selected</span>
+          <Calendar className="w-4 h-4 shrink-0" style={{ color: '#e11d48' }} />
+          <span>{holidayCount} days</span>
         </div>
       </div>
 
       <div className="quick-tip-card mb-4">
-        <strong style={{ color: 'var(--text-main)' }}>Quick Tip:</strong> Click dates to plan WFO.
-        Right-click (or long-press) to set Leave or Holiday.
+        <strong style={{ color: 'var(--text-main)' }}>Quick Tip:</strong> Click dates to toggle
+        At Office / No Show. Right-click (or long-press) to set Exception, Leave, Half Day Leave,
+        or Holiday.
       </div>
 
       <div className="mb-4">

@@ -24,7 +24,7 @@ import {
   ThemeId,
 } from '@/lib/types';
 
-const STORAGE_KEY = 'wfo-planner-data-v2';
+const STORAGE_KEY = 'wfo-planner-data-v3';
 
 function buildInitialData(): PlannerData {
   const initialPeriod = getPeriodForDate(new Date());
@@ -166,16 +166,16 @@ export default function HomePage() {
     });
   };
 
-  const handleToggleWfo = (dateKey: string) => {
+  const handleToggleAtOffice = (dateKey: string) => {
     setData((prev) => {
       const current =
         prev.schedules[activePeriod.key] ??
         initializePeriodSchedule(activePeriod);
       const nextSchedule = { ...current };
-      if (nextSchedule[dateKey] === 'WFO') {
-        delete nextSchedule[dateKey];
+      if (nextSchedule[dateKey] === 'At Office') {
+        nextSchedule[dateKey] = 'No Show';
       } else {
-        nextSchedule[dateKey] = 'WFO';
+        nextSchedule[dateKey] = 'At Office';
       }
       return {
         ...prev,
@@ -283,7 +283,8 @@ export default function HomePage() {
       <div ref={dashboardRef} className="layout-container">
         <SettingsPanel
           bonusAmount={data.settings.bonusAmount}
-          leaveCount={metrics.leaveDays}
+          attendedCount={metrics.attendedDays}
+          noShowCount={metrics.noShowDays}
           holidayCount={metrics.holidayDays}
           theme={data.settings.theme}
           copied={copied}
@@ -303,7 +304,7 @@ export default function HomePage() {
           mood={evaluation.mood}
           onPrevPeriod={() => selectPeriod(shiftPeriod(activePeriod, -1))}
           onNextPeriod={() => selectPeriod(shiftPeriod(activePeriod, 1))}
-          onToggleWfo={handleToggleWfo}
+          onToggleAtOffice={handleToggleAtOffice}
           onSetDayStatus={handleSetDayStatus}
         />
 

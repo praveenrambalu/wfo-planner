@@ -538,17 +538,35 @@ body {
   border-color: var(--color-indigo);
 }
 
-.calendar-cell.wfo {
+.calendar-cell.at-office {
   background: var(--color-indigo);
   border-color: var(--color-indigo);
   color: #ffffff;
   box-shadow: 0 4px 10px var(--color-indigo-shadow);
 }
 
+.calendar-cell.exception {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
 .calendar-cell.leave {
   background: #fef3c7;
   border-color: #fcd34d;
   color: #b45309;
+}
+
+.calendar-cell.half-day {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.calendar-cell.no-show {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
 }
 
 .calendar-cell.holiday {

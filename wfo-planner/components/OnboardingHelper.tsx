@@ -8,8 +8,8 @@ const HELPER_EVENT = 'wfo-helper-change';
 
 const STEPS = [
   'Enter your overall bonus',
-  'Mark leave or holidays if needed',
-  'Click dates to plan WFO',
+  'Right-click dates for Leave, Exception, Half Day, or Holiday',
+  'Click dates to toggle At Office / No Show',
   'Check your compliance & bonus tier',
 ];
 

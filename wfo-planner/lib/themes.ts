@@ -102,8 +102,8 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
     },
     speech: {
       happy: [
-        'Semangat ngantor! Tunjangan makan aman sentosa.',
-        'Absen kantor mantap, evaluasi 3 bulan aman!',
+        'Semangat ngantor! Absensi kantor aman sentosa.',
+        'Absen kantor mantap, evaluasi kuartal aman!',
       ],
       cautious: [
         'Buffer tinggal dikit lagi nih, jangan sampai lewat 9 hari!',

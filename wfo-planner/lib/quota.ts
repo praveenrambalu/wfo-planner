@@ -46,7 +46,7 @@ export function initializePeriodSchedule(period: PeriodRange): Record<string, Da
     if (getHolidayName(key)) {
       next[key] = 'Holiday';
     } else {
-      next[key] = 'WFO';
+      next[key] = 'At Office';
     }
   }
 
@@ -59,30 +59,41 @@ export function calculatePeriodMetrics(
 ): PeriodMetrics {
   const dates = getPeriodDates(period);
   let totalWeekdays = 0;
-  let leaveDays = 0;
   let holidayDays = 0;
-  let plannedDays = 0;
+  let atOfficeDays = 0;
+  let exceptionDays = 0;
+  let leaveDays = 0;
+  let halfDayLeaveDays = 0;
+  let noShowDays = 0;
 
   for (const d of dates) {
     if (isWeekendDate(d)) continue;
     totalWeekdays++;
     const status = schedule?.[toDateKey(d)];
-    if (status === 'Leave') leaveDays++;
-    else if (status === 'Holiday') holidayDays++;
-    else if (status === 'WFO') plannedDays++;
+    if (status === 'Holiday') holidayDays++;
+    else if (status === 'At Office') atOfficeDays++;
+    else if (status === 'Exception') exceptionDays++;
+    else if (status === 'Leave') leaveDays++;
+    else if (status === 'Half Day Leave') halfDayLeaveDays++;
+    else if (status === 'No Show') noShowDays++;
   }
 
-  const workingDays = Math.max(0, totalWeekdays - leaveDays - holidayDays);
+  const workingDays = Math.max(0, totalWeekdays - holidayDays);
+  const attendedDays = atOfficeDays + exceptionDays + leaveDays + halfDayLeaveDays;
   const wfoPct =
-    workingDays === 0 ? 100 : Math.min(100, Math.round((plannedDays / workingDays) * 1000) / 10);
+    workingDays === 0 ? 100 : Math.min(100, Math.round((attendedDays / workingDays) * 1000) / 10);
   const tier = getBonusTier(wfoPct);
 
   return {
     totalWeekdays,
-    leaveDays,
     holidayDays,
     workingDays,
-    plannedDays,
+    atOfficeDays,
+    exceptionDays,
+    leaveDays,
+    halfDayLeaveDays,
+    attendedDays,
+    noShowDays,
     wfoPct,
     bonusPct: tier.bonusPct,
     isCompliant: tier.isCompliant,
@@ -104,12 +115,13 @@ export function calculateCycleEvaluation(
     };
   });
 
-  const quarterPlanned = months.reduce((sum, item) => sum + item.metrics.plannedDays, 0);
+  const quarterAttended = months.reduce((sum, item) => sum + item.metrics.attendedDays, 0);
   const quarterWorkingDays = months.reduce((sum, item) => sum + item.metrics.workingDays, 0);
+  const quarterNoShow = months.reduce((sum, item) => sum + item.metrics.noShowDays, 0);
   const quarterPct =
     quarterWorkingDays === 0
       ? 100
-      : Math.min(100, Math.round((quarterPlanned / quarterWorkingDays) * 1000) / 10);
+      : Math.min(100, Math.round((quarterAttended / quarterWorkingDays) * 1000) / 10);
 
   const tier = getBonusTier(quarterPct);
   const anticipatedBonus = Math.round(((Math.max(0, bonusAmount) * tier.bonusPct) / 100) * 100) / 100;
@@ -126,8 +138,9 @@ export function calculateCycleEvaluation(
   }
 
   return {
-    quarterPlanned,
+    quarterAttended,
     quarterWorkingDays,
+    quarterNoShow,
     quarterPct,
     bonusPct: tier.bonusPct,
     anticipatedBonus,
@@ -170,12 +183,12 @@ export function formatCopySummary(
   ];
 
   const complianceText = metrics.isCompliant
-    ? 'Quota met — meal allowance safe! (Compliant)'
-    : 'Non-Compliant (Below 60% WFO threshold)';
+    ? 'Quota met — allowance safe! (Compliant)'
+    : 'Non-Compliant (Below 60% attendance threshold)';
 
   const evalStatusText = evaluation.isCompliant
-    ? `✅ ${evaluation.quarterPct}% WFO — Compliant (${evaluation.bonusPct}% bonus)`
-    : `🚨 ${evaluation.quarterPct}% WFO — Non-Compliant (0% bonus)`;
+    ? `✅ ${evaluation.quarterPct}% Attendance — Compliant (${evaluation.bonusPct}% bonus)`
+    : `🚨 ${evaluation.quarterPct}% Attendance — Non-Compliant (0% bonus)`;
 
   const dates = getPeriodDates(period);
   const weeks: string[][] = [];
@@ -187,8 +200,8 @@ export function formatCopySummary(
       currentWeek = [];
     }
     const status = schedule[toDateKey(d)];
-    if (status === 'WFO') {
-      currentWeek.push(`- ${dayNames[d.getDay()]}, ${d.getDate()} ${monthNames[d.getMonth()]}`);
+    if (status && status !== 'Holiday') {
+      currentWeek.push(`- ${dayNames[d.getDay()]}, ${d.getDate()} ${monthNames[d.getMonth()]} (${status})`);
     }
   }
   if (currentWeek.length > 0) {
@@ -198,21 +211,23 @@ export function formatCopySummary(
   const weekBlocks =
     weeks.length > 0
       ? weeks.map((items, idx) => `Week ${idx + 1}:\n${items.join('\n')}`).join('\n')
-      : 'No WFO dates planned.';
+      : 'No working dates scheduled.';
 
   return [
-    'WFO Plan',
+    'WFO Attendance Plan',
     `Period: ${period.label}`,
-    `Working Days: ${metrics.workingDays} days (Leave: ${metrics.leaveDays}, Holidays: ${metrics.holidayDays})`,
-    `Planned WFO: ${metrics.plannedDays} days (${metrics.wfoPct}%)`,
+    `Working Days: ${metrics.workingDays} days (Holidays: ${metrics.holidayDays})`,
+    `Office Days Attended (Gain): ${metrics.attendedDays} days (At Office: ${metrics.atOfficeDays}, Exception: ${metrics.exceptionDays}, Leave: ${metrics.leaveDays}, Half Day Leave: ${metrics.halfDayLeaveDays})`,
+    `No Show (Loss): ${metrics.noShowDays} days`,
+    `Attendance: ${metrics.wfoPct}%`,
     `Status: ${complianceText}`,
     '',
     `Quarter: ${cycle.label} - Month ${cycle.monthIndex}/3`,
-    `Quarterly WFO: ${evaluation.quarterPlanned}/${evaluation.quarterWorkingDays} days (${evaluation.quarterPct}%)`,
+    `Quarterly Attendance: ${evaluation.quarterAttended}/${evaluation.quarterWorkingDays} days (${evaluation.quarterPct}%)`,
     `Evaluation: ${evalStatusText}`,
     `Target Bonus: ${formatBonusNumber(bonusAmount)} -> Anticipated: ${formatBonusNumber(evaluation.anticipatedBonus)} (${evaluation.bonusPct}%)`,
     '',
-    'Planned WFO dates:',
+    'Schedule:',
     weekBlocks,
   ].join('\n');
 }
