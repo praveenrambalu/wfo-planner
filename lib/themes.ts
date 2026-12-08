@@ -29,9 +29,21 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
       weekend: 'Weekend',
     },
     speech: {
-      happy: ['All quotas looking clean and on track!'],
-      cautious: ['Watch your 3-month buffer closely!'],
-      warned: ['Warning threshold reached! Plan more WFO days.'],
+      happy: [
+        'All quotas looking clean and on track!',
+        'Semma! Attendance score is super solid.',
+        'Mass macha, bonus tier locked and loaded!',
+      ],
+      cautious: [
+        'Konjam careful-a iru, keep your WFO days above 85%!',
+        'Watch your quarterly attendance percentage closely.',
+        'Border-la irukka, plan a few more office days!',
+      ],
+      warned: [
+        'Aiyo! Below 60% attendance — non-compliant alert!',
+        'Warning threshold reached! Add more office days.',
+        'Macha, immediate-a office po, bonus miss aagidum!',
+      ],
     },
   },
   wfc: {
@@ -48,16 +60,19 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
     },
     speech: {
       happy: [
-        'Latte art ready, quota aman! Santai dulu di cafe~',
-        'WFO aman, kopinya enak, hidup tenang.',
+        'Filter coffee ready, attendance quota-um super safe!',
+        'Latte art on point, bonus 100% confirm da!',
+        'Chill vibes only — your office days are looking great.',
       ],
       cautious: [
-        'Hati-hati ya, jatah bolos udah hampir mepet nih!',
-        'Kopi boleh nambah, tapi WFO jangan sampai kurang.',
+        'Konjam slow down on WFH, cafe-la irundhu office-ku va!',
+        'Coffee refill pannalam, but watch that 85% target.',
+        '75% tier okay dhaan, aana 85% try pannu macha!',
       ],
       warned: [
-        'Waduh! Jatah aman 9 hari lewat! Yuk ke kantor besok!',
-        'Alarm evaluasi bunyi nih! Tambah jadwal WFO sekarang.',
+        'Aiyo! No Show romba jaasthi aayiduchu, office po!',
+        'Below 60% means 0% bonus — time to head to the office!',
+        'Coffee break mudinjiduchu, naalaikku pakka office attendance podu!',
       ],
     },
   },
@@ -75,16 +90,19 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
     },
     speech: {
       happy: [
-        'Sunset beach & quota aman! Life is good.',
-        'Remote vibes on point, evaluasi tetap hijau!',
+        'Beach breeze and green compliance — vera level!',
+        'Nomad life-um nadakkudhu, 100% bonus-um kedakkudhu!',
+        'Smooth sailing! Your quarterly attendance is rock solid.',
       ],
       cautious: [
-        'Buffer mulai menipis nih, yuk atur jadwal ke kantor!',
-        'Jangan keenakan di pantai, cek lagi kuota 3 bulan!',
+        'Trip-la irundhaalum konjam attendance-a gavanichiko!',
+        'Buffer is getting tight — aim for 85%+ this quarter.',
+        'Konjam office days add pannu, full bonus miss pannaadha!',
       ],
       warned: [
-        'Darurat! Segera balik ke kantor sebelum kena SP!',
-        'Quota evaluasi merah nih, tambah WFO dulu ya!',
+        'Emergency! Vacation mode off pannitu office-ku odi va!',
+        'Non-compliant alert! You need more office days right away.',
+        'Macha, attendance red-la irukku, udane check pannu!',
       ],
     },
   },
@@ -102,16 +120,19 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
     },
     speech: {
       happy: [
-        'Semangat ngantor! Absensi kantor aman sentosa.',
-        'Absen kantor mantap, evaluasi kuartal aman!',
+        'Office attendance mass! Allowance & bonus safe!',
+        'Regular-a office vandha idhu dhaan gethu!',
+        'Peak consistency! 100% bonus tier unlocked.',
       ],
       cautious: [
-        'Buffer tinggal dikit lagi nih, jangan sampai lewat 9 hari!',
-        'Yuk tambah beberapa hari WFO biar aman.',
+        'Konjam No Show kammi pannu, 85% easy-a adichidalam.',
+        'Almost at the top tier — just a few more office days!',
+        'Careful! Don’t let your quarterly percentage slip.',
       ],
       warned: [
-        'Bahaya! Sudah lewat batas aman 9 hari!',
-        'Ayo isi hari WFO lagi supaya evaluasi aman!',
+        'Alert! Below 60% attendance — allowance at risk!',
+        'Naalaikku kandippa office-ku va, illana non-compliant!',
+        'Too many No Shows this month. Let’s turn it around!',
       ],
     },
   },
@@ -129,16 +150,19 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
     },
     speech: {
       happy: [
-        'Boo! Kuota WFO kamu aman dari kutukan evaluasi~',
-        'Seram sih, tapi absen kantormu rapi banget!',
+        'Dark mode on, stress mode off — quota safe!',
+        'Night owl-a irundhaalum morning office attendance pakka!',
+        'Clean slate, green numbers, and 100% bonus!',
       ],
       cautious: [
-        'Hiii... jatah bolosmu tinggal sedikit sebelum tengah malam!',
-        'Hati-hati, batas aman 9 hari sudah di depan mata...',
+        'Late night work ok, aana office attendance marandhraadha!',
+        'Sitting in the 60–84% zone — push for 85%!',
+        'Konjam extra office days pota full bonus confirm.',
       ],
       warned: [
-        'AWAS! Kutukan evaluasi 10 hari sudah aktif! Tambah WFO!',
-        'Seram beneran nih! Segera jadwalkan hari ke kantor!',
+        'Red alert in the dark! Below 60% compliance.',
+        'Macha wake up! Attendance percentage romba low-a irukku.',
+        'No Show count is too high — plan office days now!',
       ],
     },
   },
