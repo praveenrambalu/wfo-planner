@@ -314,7 +314,7 @@ export default function HomePage() {
     <main className="app-backdrop">
       <div
         ref={dashboardRef}
-        className={`layout-container ${viewMode === 'quarterly' ? 'quarterly-mode' : ''} ${exporting !== null ? 'exporting-snapshot' : ''}`}
+        className={`layout-container ${viewMode === 'quarterly' ? 'quarterly-mode' : ''} ${exporting !== null ? 'exporting-snapshot' : ''} ${exporting === 'quarterly' ? 'exporting-quarterly' : ''}`}
       >
         <SettingsPanel
           bonusAmount={data.settings.bonusAmount}
