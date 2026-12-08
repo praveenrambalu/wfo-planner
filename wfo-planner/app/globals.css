@@ -674,6 +674,26 @@ body {
   flex: none;
 }
 
+.results-sections {
+  display: flex;
+  flex-direction: column;
+}
+
+.results-part {
+  min-width: 0;
+}
+
+.layout-container.exporting-quarterly .results-sections {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.layout-container.exporting-quarterly .section-divider {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .quarterly-grid {
     grid-template-columns: 1fr;

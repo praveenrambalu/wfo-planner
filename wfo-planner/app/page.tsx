@@ -285,7 +285,9 @@ export default function HomePage() {
         setViewMode(mode);
       }
       await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => setTimeout(resolve, 60))
+        )
       );
       const html2canvas = (await import('html2canvas-pro')).default;
       const canvas = await html2canvas(dashboardRef.current, {
@@ -357,6 +359,7 @@ export default function HomePage() {
           metrics={metrics}
           cycle={cycle}
           evaluation={evaluation}
+          isQuarterlyExport={exporting === 'quarterly'}
           onSelectPeriod={selectPeriod}
         />
       </div>
