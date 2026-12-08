@@ -1,19 +1,19 @@
 'use client';
 
 import React from 'react';
-import { Calendar, Check, Copy, Download, Plane, RotateCcw } from 'lucide-react';
+import { Calendar, Check, Coins, Copy, Download, Plane, RotateCcw } from 'lucide-react';
 import { SELECTABLE_THEMES, THEMES } from '@/lib/themes';
-import { Grade, ThemeId } from '@/lib/types';
+import { ThemeId } from '@/lib/types';
 import { MascotThumbnail } from './MascotIllustration';
 
 interface SettingsPanelProps {
-  grade: Grade;
+  bonusAmount: number;
   leaveCount: number;
   holidayCount: number;
   theme: ThemeId;
   copied: boolean;
   exporting: boolean;
-  onRequestGradeChange: (nextGrade: Grade) => void;
+  onBonusAmountChange: (nextAmount: number) => void;
   onThemeChange: (nextTheme: ThemeId) => void;
   onExportPng: () => void;
   onCopySummary: () => void;
@@ -21,13 +21,13 @@ interface SettingsPanelProps {
 }
 
 export function SettingsPanel({
-  grade,
+  bonusAmount,
   leaveCount,
   holidayCount,
   theme,
   copied,
   exporting,
-  onRequestGradeChange,
+  onBonusAmountChange,
   onThemeChange,
   onExportPng,
   onCopySummary,
@@ -38,22 +38,25 @@ export function SettingsPanel({
       <h2 className="panel-heading">Setup &amp; Settings</h2>
 
       <div className="mb-4">
-        <span className="field-label">GRADE</span>
-        <div className="segmented-control" role="group" aria-label="Grade selection">
-          <button
-            type="button"
-            className={`segmented-btn ${grade === 'A-C' ? 'active' : ''}`}
-            onClick={() => grade !== 'A-C' && onRequestGradeChange('A-C')}
-          >
-            A-C
-          </button>
-          <button
-            type="button"
-            className={`segmented-btn ${grade === 'D-E' ? 'active' : ''}`}
-            onClick={() => grade !== 'D-E' && onRequestGradeChange('D-E')}
-          >
-            D-E
-          </button>
+        <label htmlFor="bonus-amount-input" className="field-label">
+          OVERALL BONUS
+        </label>
+        <div className="readout-box">
+          <Coins className="w-4 h-4 shrink-0" style={{ color: 'var(--color-indigo)' }} />
+          <input
+            id="bonus-amount-input"
+            type="number"
+            min={0}
+            step="any"
+            value={bonusAmount === 0 ? '' : bonusAmount}
+            placeholder="Enter bonus amount"
+            onChange={(e) => {
+              const val = Number(e.target.value);
+              onBonusAmountChange(Number.isFinite(val) && val >= 0 ? val : 0);
+            }}
+            className="w-full bg-transparent border-none outline-none font-bold text-sm"
+            style={{ color: 'var(--text-main)' }}
+          />
         </div>
       </div>
 

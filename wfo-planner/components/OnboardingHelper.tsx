@@ -7,10 +7,10 @@ const HELPER_KEY = 'wfo-helper-minimized';
 const HELPER_EVENT = 'wfo-helper-change';
 
 const STEPS = [
-  'Pick your grade',
+  'Enter your overall bonus',
   'Mark leave or holidays if needed',
   'Click dates to plan WFO',
-  'Check your quota progress',
+  'Check your compliance & bonus tier',
 ];
 
 function subscribeHelper(callback: () => void) {

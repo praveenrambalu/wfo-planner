@@ -1,5 +1,3 @@
-export type Grade = 'A-C' | 'D-E';
-
 export type ThemeId = 'default' | 'wfc' | 'wfa' | 'wfo' | 'halloween';
 
 export type DayStatus = 'WFO' | 'Leave' | 'Holiday';
@@ -12,52 +10,50 @@ export interface PeriodRange {
   start: Date;
   end: Date;
   key: string; // YYYY-MM-DD_YYYY-MM-DD
-  label: string; // e.g. "16 Nov - 15 Dec"
-  shortRange: string; // e.g. "Nov – Dec"
+  label: string; // e.g. "1 Jan - 31 Jan 2026"
+  shortRange: string; // e.g. "Jan"
 }
 
 export interface EvaluationCycleInfo {
-  cycleNumber: 1 | 2 | 3 | 4;
-  label: string; // e.g. "Evaluation Cycle 3 (Nov – Feb)"
-  rangeLabel: string; // e.g. "Nov – Feb"
+  quarterNumber: 1 | 2 | 3 | 4;
+  label: string; // e.g. "Q4 (Jan – Mar 2026)"
+  rangeLabel: string; // e.g. "Jan – Mar"
   monthIndex: 1 | 2 | 3;
   months: PeriodRange[];
 }
 
 export interface PeriodMetrics {
-  totalWorkingDays: number;
-  baseQuota: number;
+  totalWeekdays: number;
   leaveDays: number;
   holidayDays: number;
-  requiredQuota: number;
+  workingDays: number; // totalWeekdays - leaveDays - holidayDays
   plannedDays: number;
-  deficit: number;
-  extra: number;
-  completionPct: number;
-  allowanceLoss: number;
-  isMet: boolean;
+  wfoPct: number;
+  bonusPct: number;
+  isCompliant: boolean;
 }
 
 export interface MonthEvaluationItem {
   period: PeriodRange;
   monthNumber: 1 | 2 | 3;
-  deficit: number;
   metrics: PeriodMetrics;
 }
 
 export interface CycleEvaluation {
-  totalDeficit: number;
-  maxSafeDeficit: number;
-  warningThreshold: number;
-  bufferRemaining: number;
+  quarterPlanned: number;
+  quarterWorkingDays: number;
+  quarterPct: number;
+  bonusPct: number;
+  anticipatedBonus: number;
+  isCompliant: boolean;
   status: EvaluationStatus;
   mood: MascotMood;
   months: MonthEvaluationItem[];
 }
 
 export interface PlannerSettings {
-  grade: Grade;
   theme: ThemeId;
+  bonusAmount: number;
   activePeriodStart: string;
   activePeriodEnd: string;
 }

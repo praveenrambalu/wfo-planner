@@ -5,182 +5,153 @@ import {
   DayStatus,
   EvaluationCycleInfo,
   EvaluationStatus,
-  Grade,
   MascotMood,
   MonthEvaluationItem,
   PeriodMetrics,
   PeriodRange,
 } from './types';
 
-const ALLOWANCE_PER_DAY = 40000;
-const MAX_SAFE_DEFICIT = 9;
-const WARNING_THRESHOLD = 10;
-
-export function getBaseQuota(totalWorkingDays: number, grade: Grade): number {
-  if (grade === 'A-C') {
-    return totalWorkingDays;
-  }
-  return Math.max(0, totalWorkingDays - 4);
+export interface BonusTier {
+  bonusPct: number;
+  label: string;
+  isCompliant: boolean;
 }
 
-export function autoPlanSchedule(
-  period: PeriodRange,
-  grade: Grade,
-  existingSchedule?: Record<string, DayStatus>,
-  preserveWfo = false
-): Record<string, DayStatus> {
+export const BONUS_TIERS = [
+  { minPct: 85, bonusPct: 100, label: '85% and above = 100% bonus' },
+  { minPct: 75, bonusPct: 75, label: '75% and above = 75% bonus' },
+  { minPct: 60, bonusPct: 50, label: '60% and above = 50% of bonus' },
+] as const;
+
+export function getBonusTier(wfoPct: number): BonusTier {
+  if (wfoPct >= 85) {
+    return { bonusPct: 100, label: '100% Bonus', isCompliant: true };
+  }
+  if (wfoPct >= 75) {
+    return { bonusPct: 75, label: '75% Bonus', isCompliant: true };
+  }
+  if (wfoPct >= 60) {
+    return { bonusPct: 50, label: '50% Bonus', isCompliant: true };
+  }
+  return { bonusPct: 0, label: '0% Bonus', isCompliant: false };
+}
+
+export function initializePeriodSchedule(period: PeriodRange): Record<string, DayStatus> {
   const dates = getPeriodDates(period);
   const next: Record<string, DayStatus> = {};
 
-  let totalWorkingDays = 0;
-  let leaveDays = 0;
-  let holidayDays = 0;
-  const availableWeekdays: Date[] = [];
-
   for (const d of dates) {
     if (isWeekendDate(d)) continue;
-    totalWorkingDays++;
     const key = toDateKey(d);
-    const existing = existingSchedule?.[key];
-
-    if (existing === 'Leave') {
-      next[key] = 'Leave';
-      leaveDays++;
-    } else if (existing === 'Holiday' || (!existingSchedule && getHolidayName(key))) {
+    if (getHolidayName(key)) {
       next[key] = 'Holiday';
-      holidayDays++;
     } else {
-      availableWeekdays.push(d);
-      if (preserveWfo && existing === 'WFO') {
-        next[key] = 'WFO';
-      }
+      next[key] = 'WFO';
     }
-  }
-
-  if (preserveWfo) {
-    return next;
-  }
-
-  const baseQuota = getBaseQuota(totalWorkingDays, grade);
-  const requiredQuota = Math.max(0, baseQuota - leaveDays - holidayDays);
-
-  if (grade === 'A-C') {
-    for (const d of availableWeekdays) {
-      next[toDateKey(d)] = 'WFO';
-    }
-    return next;
-  }
-
-  // For Grade D-E: prefer skipping Fridays (day === 5) first as WFH
-  const nonFridays = availableWeekdays.filter((d) => d.getDay() !== 5);
-  const fridays = availableWeekdays.filter((d) => d.getDay() === 5);
-
-  const ordered = [...nonFridays, ...fridays];
-  for (let i = 0; i < Math.min(requiredQuota, ordered.length); i++) {
-    next[toDateKey(ordered[i])] = 'WFO';
   }
 
   return next;
 }
 
-export function initializePeriodSchedule(period: PeriodRange, grade: Grade): Record<string, DayStatus> {
-  return autoPlanSchedule(period, grade);
-}
-
 export function calculatePeriodMetrics(
   period: PeriodRange,
-  schedule: Record<string, DayStatus> | undefined,
-  grade: Grade
+  schedule: Record<string, DayStatus> | undefined
 ): PeriodMetrics {
   const dates = getPeriodDates(period);
-  let totalWorkingDays = 0;
+  let totalWeekdays = 0;
   let leaveDays = 0;
   let holidayDays = 0;
   let plannedDays = 0;
 
   for (const d of dates) {
     if (isWeekendDate(d)) continue;
-    totalWorkingDays++;
+    totalWeekdays++;
     const status = schedule?.[toDateKey(d)];
     if (status === 'Leave') leaveDays++;
     else if (status === 'Holiday') holidayDays++;
     else if (status === 'WFO') plannedDays++;
   }
 
-  const baseQuota = getBaseQuota(totalWorkingDays, grade);
-  const requiredQuota = Math.max(0, baseQuota - leaveDays - holidayDays);
-  const deficit = Math.max(0, requiredQuota - plannedDays);
-  const extra = Math.max(0, plannedDays - requiredQuota);
-  const completionPct =
-    requiredQuota === 0 ? 100 : Math.min(100, Math.round((plannedDays / requiredQuota) * 100));
+  const workingDays = Math.max(0, totalWeekdays - leaveDays - holidayDays);
+  const wfoPct =
+    workingDays === 0 ? 100 : Math.min(100, Math.round((plannedDays / workingDays) * 1000) / 10);
+  const tier = getBonusTier(wfoPct);
 
   return {
-    totalWorkingDays,
-    baseQuota,
+    totalWeekdays,
     leaveDays,
     holidayDays,
-    requiredQuota,
+    workingDays,
     plannedDays,
-    deficit,
-    extra,
-    completionPct,
-    allowanceLoss: deficit * ALLOWANCE_PER_DAY,
-    isMet: deficit === 0,
+    wfoPct,
+    bonusPct: tier.bonusPct,
+    isCompliant: tier.isCompliant,
   };
 }
 
 export function calculateCycleEvaluation(
   cycle: EvaluationCycleInfo,
   schedules: Record<string, Record<string, DayStatus>>,
-  grade: Grade
+  bonusAmount: number
 ): CycleEvaluation {
   const months: MonthEvaluationItem[] = cycle.months.map((period, idx) => {
-    const schedule = schedules[period.key] ?? initializePeriodSchedule(period, grade);
-    const metrics = calculatePeriodMetrics(period, schedule, grade);
+    const schedule = schedules[period.key] ?? initializePeriodSchedule(period);
+    const metrics = calculatePeriodMetrics(period, schedule);
     return {
       period,
       monthNumber: (idx + 1) as 1 | 2 | 3,
-      deficit: metrics.deficit,
       metrics,
     };
   });
 
-  const totalDeficit = months.reduce((sum, item) => sum + item.deficit, 0);
-  const bufferRemaining = Math.max(0, MAX_SAFE_DEFICIT - totalDeficit);
+  const quarterPlanned = months.reduce((sum, item) => sum + item.metrics.plannedDays, 0);
+  const quarterWorkingDays = months.reduce((sum, item) => sum + item.metrics.workingDays, 0);
+  const quarterPct =
+    quarterWorkingDays === 0
+      ? 100
+      : Math.min(100, Math.round((quarterPlanned / quarterWorkingDays) * 1000) / 10);
 
-  let status: EvaluationStatus = 'safe';
-  let mood: MascotMood = 'happy';
+  const tier = getBonusTier(quarterPct);
+  const anticipatedBonus = Math.round(((Math.max(0, bonusAmount) * tier.bonusPct) / 100) * 100) / 100;
 
-  if (totalDeficit >= WARNING_THRESHOLD) {
-    status = 'danger';
-    mood = 'warned';
-  } else if (totalDeficit >= 7) {
+  let status: EvaluationStatus = 'danger';
+  let mood: MascotMood = 'warned';
+
+  if (quarterPct >= 85) {
+    status = 'safe';
+    mood = 'happy';
+  } else if (quarterPct >= 60) {
     status = 'caution';
     mood = 'cautious';
   }
 
   return {
-    totalDeficit,
-    maxSafeDeficit: MAX_SAFE_DEFICIT,
-    warningThreshold: WARNING_THRESHOLD,
-    bufferRemaining,
+    quarterPlanned,
+    quarterWorkingDays,
+    quarterPct,
+    bonusPct: tier.bonusPct,
+    anticipatedBonus,
+    isCompliant: tier.isCompliant,
     status,
     mood,
     months,
   };
 }
 
-export function formatCurrencyIDR(amount: number): string {
-  return `Rp ${amount.toLocaleString('id-ID')}`;
+export function formatBonusNumber(amount: number): string {
+  return amount.toLocaleString(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
 }
 
 export function formatCopySummary(
   period: PeriodRange,
   schedule: Record<string, DayStatus>,
-  grade: Grade,
   metrics: PeriodMetrics,
   cycle: EvaluationCycleInfo,
-  evaluation: CycleEvaluation
+  evaluation: CycleEvaluation,
+  bonusAmount: number
 ): string {
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const monthNames = [
@@ -198,21 +169,13 @@ export function formatCopySummary(
     'Dec',
   ];
 
-  let statusLine = 'Quota completed!';
-  if (metrics.plannedDays === 0 && metrics.requiredQuota > 0) {
-    statusLine = `No office days planned yet (${metrics.requiredQuota} needed)`;
-  } else if (metrics.deficit > 0) {
-    statusLine = `Only ${metrics.deficit} more office ${metrics.deficit === 1 ? 'day' : 'days'} needed`;
-  } else if (metrics.extra > 0) {
-    statusLine = `Quota met (+${metrics.extra} extra office ${metrics.extra === 1 ? 'day' : 'days'})`;
-  }
+  const complianceText = metrics.isCompliant
+    ? 'Quota met — meal allowance safe! (Compliant)'
+    : 'Non-Compliant (Below 60% WFO threshold)';
 
-  const evalBadge =
-    evaluation.status === 'safe'
-      ? `✅ ${evaluation.totalDeficit}/${evaluation.maxSafeDeficit} missed (Safe, ${evaluation.bufferRemaining} days buffer remaining)`
-      : evaluation.status === 'caution'
-        ? `⚠️ ${evaluation.totalDeficit}/${evaluation.maxSafeDeficit} missed (Caution, ${evaluation.bufferRemaining} days buffer remaining)`
-        : `🚨 ${evaluation.totalDeficit}/${evaluation.maxSafeDeficit} missed (Warning! Threshold exceeded)`;
+  const evalStatusText = evaluation.isCompliant
+    ? `✅ ${evaluation.quarterPct}% WFO — Compliant (${evaluation.bonusPct}% bonus)`
+    : `🚨 ${evaluation.quarterPct}% WFO — Non-Compliant (0% bonus)`;
 
   const dates = getPeriodDates(period);
   const weeks: string[][] = [];
@@ -239,17 +202,15 @@ export function formatCopySummary(
 
   return [
     'WFO Plan',
-    `Period: ${period.label.replace(' - ', ' – ')}`,
-    `Grade: ${grade}`,
-    `Base Quota: ${metrics.baseQuota} days`,
-    `Leave: ${metrics.leaveDays} ${metrics.leaveDays === 1 ? 'day' : 'days'}`,
-    `Holidays: ${metrics.holidayDays} ${metrics.holidayDays === 1 ? 'day' : 'days'}`,
-    `Required: ${metrics.requiredQuota} days`,
-    `Planned: ${metrics.plannedDays} days`,
-    `Status: ${statusLine}`,
+    `Period: ${period.label}`,
+    `Working Days: ${metrics.workingDays} days (Leave: ${metrics.leaveDays}, Holidays: ${metrics.holidayDays})`,
+    `Planned WFO: ${metrics.plannedDays} days (${metrics.wfoPct}%)`,
+    `Status: ${complianceText}`,
     '',
-    `Evaluation: ${cycle.label} - Month ${cycle.monthIndex}/3`,
-    `Evaluation Status: ${evalBadge}`,
+    `Quarter: ${cycle.label} - Month ${cycle.monthIndex}/3`,
+    `Quarterly WFO: ${evaluation.quarterPlanned}/${evaluation.quarterWorkingDays} days (${evaluation.quarterPct}%)`,
+    `Evaluation: ${evalStatusText}`,
+    `Target Bonus: ${formatBonusNumber(bonusAmount)} -> Anticipated: ${formatBonusNumber(evaluation.anticipatedBonus)} (${evaluation.bonusPct}%)`,
     '',
     'Planned WFO dates:',
     weekBlocks,

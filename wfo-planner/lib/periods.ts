@@ -32,34 +32,29 @@ export function isWeekendDate(date: Date): boolean {
   return day === 0 || day === 6;
 }
 
-export function buildPeriodFromStart(startYear: number, startMonth: number): PeriodRange {
-  const start = new Date(startYear, startMonth, 16, 0, 0, 0, 0);
-  const end = new Date(startYear, startMonth + 1, 15, 0, 0, 0, 0);
-  const startMonthName = SHORT_MONTHS[start.getMonth()];
-  const endMonthName = SHORT_MONTHS[end.getMonth()];
+export function buildPeriodFromMonth(year: number, month: number): PeriodRange {
+  const start = new Date(year, month, 1, 0, 0, 0, 0);
+  const end = new Date(year, month + 1, 0, 0, 0, 0, 0);
+  const monthName = SHORT_MONTHS[start.getMonth()];
 
   return {
     start,
     end,
     key: `${toDateKey(start)}_${toDateKey(end)}`,
-    label: `16 ${startMonthName} - 15 ${endMonthName}`,
-    shortRange: `${startMonthName} – ${endMonthName}`,
+    label: `1 ${monthName} - ${end.getDate()} ${monthName} ${start.getFullYear()}`,
+    shortRange: monthName,
   };
 }
 
 export function getPeriodForDate(date: Date): PeriodRange {
-  const year = date.getFullYear();
-  const month = date.getMonth();
-  const day = date.getDate();
-
-  if (day >= 16) {
-    return buildPeriodFromStart(year, month);
-  }
-  return buildPeriodFromStart(year, month - 1);
+  return buildPeriodFromMonth(date.getFullYear(), date.getMonth());
 }
 
 export function shiftPeriod(period: PeriodRange, deltaMonths: number): PeriodRange {
-  return buildPeriodFromStart(period.start.getFullYear(), period.start.getMonth() + deltaMonths);
+  return buildPeriodFromMonth(
+    period.start.getFullYear(),
+    period.start.getMonth() + deltaMonths
+  );
 }
 
 export function getPeriodDates(period: PeriodRange): Date[] {
@@ -73,51 +68,47 @@ export function getPeriodDates(period: PeriodRange): Date[] {
 }
 
 export function getEvaluationCycle(period: PeriodRange): EvaluationCycleInfo {
-  const startMonth = period.start.getMonth(); // 0..11
-  const startYear = period.start.getFullYear();
+  const month = period.start.getMonth(); // 0..11
+  const year = period.start.getFullYear();
 
-  let cycleNumber: 1 | 2 | 3 | 4;
+  let quarterNumber: 1 | 2 | 3 | 4;
   let rangeLabel: string;
-  let cycleStartMonth: number;
-  let cycleStartYear = startYear;
+  let quarterStartMonth: number;
 
-  if (startMonth >= 4 && startMonth <= 6) {
-    // May, Jun, Jul
-    cycleNumber = 1;
-    rangeLabel = 'May – Aug';
-    cycleStartMonth = 4;
-  } else if (startMonth >= 7 && startMonth <= 9) {
-    // Aug, Sep, Oct
-    cycleNumber = 2;
-    rangeLabel = 'Aug – Nov';
-    cycleStartMonth = 7;
-  } else if (startMonth >= 10 || startMonth === 0) {
-    // Nov, Dec, Jan
-    cycleNumber = 3;
-    rangeLabel = 'Nov – Feb';
-    cycleStartMonth = 10;
-    if (startMonth === 0) {
-      cycleStartYear = startYear - 1;
-    }
+  if (month >= 3 && month <= 5) {
+    // Apr, May, Jun -> Q1
+    quarterNumber = 1;
+    rangeLabel = 'Apr – Jun';
+    quarterStartMonth = 3;
+  } else if (month >= 6 && month <= 8) {
+    // Jul, Aug, Sep -> Q2
+    quarterNumber = 2;
+    rangeLabel = 'Jul – Sep';
+    quarterStartMonth = 6;
+  } else if (month >= 9 && month <= 11) {
+    // Oct, Nov, Dec -> Q3
+    quarterNumber = 3;
+    rangeLabel = 'Oct – Dec';
+    quarterStartMonth = 9;
   } else {
-    // Feb, Mar, Apr
-    cycleNumber = 4;
-    rangeLabel = 'Feb – May';
-    cycleStartMonth = 1;
+    // Jan, Feb, Mar -> Q4
+    quarterNumber = 4;
+    rangeLabel = 'Jan – Mar';
+    quarterStartMonth = 0;
   }
 
   const months: PeriodRange[] = [
-    buildPeriodFromStart(cycleStartYear, cycleStartMonth),
-    buildPeriodFromStart(cycleStartYear, cycleStartMonth + 1),
-    buildPeriodFromStart(cycleStartYear, cycleStartMonth + 2),
+    buildPeriodFromMonth(year, quarterStartMonth),
+    buildPeriodFromMonth(year, quarterStartMonth + 1),
+    buildPeriodFromMonth(year, quarterStartMonth + 2),
   ];
 
   const foundIdx = months.findIndex((m) => m.key === period.key);
   const monthIndex = ((foundIdx >= 0 ? foundIdx : 0) + 1) as 1 | 2 | 3;
 
   return {
-    cycleNumber,
-    label: `Evaluation Cycle ${cycleNumber} (${rangeLabel})`,
+    quarterNumber,
+    label: `Q${quarterNumber} (${rangeLabel} ${year})`,
     rangeLabel,
     monthIndex,
     months,

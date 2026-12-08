@@ -12,7 +12,6 @@ import {
   shiftPeriod,
 } from '@/lib/periods';
 import {
-  autoPlanSchedule,
   calculateCycleEvaluation,
   calculatePeriodMetrics,
   formatCopySummary,
@@ -20,26 +19,24 @@ import {
 } from '@/lib/quota';
 import {
   DayStatus,
-  Grade,
   PeriodRange,
   PlannerData,
   ThemeId,
 } from '@/lib/types';
 
-const STORAGE_KEY = 'wfo-planner-data';
+const STORAGE_KEY = 'wfo-planner-data-v2';
 
 function buildInitialData(): PlannerData {
   const initialPeriod = getPeriodForDate(new Date());
-  const grade: Grade = 'D-E';
   return {
     settings: {
-      grade,
       theme: 'halloween',
+      bonusAmount: 10000,
       activePeriodStart: initialPeriod.start.toISOString(),
       activePeriodEnd: initialPeriod.end.toISOString(),
     },
     schedules: {
-      [initialPeriod.key]: initializePeriodSchedule(initialPeriod, grade),
+      [initialPeriod.key]: initializePeriodSchedule(initialPeriod),
     },
   };
 }
@@ -52,7 +49,18 @@ function loadOrBuildData(): PlannerData {
     if (raw) {
       const parsed = JSON.parse(raw) as PlannerData;
       if (parsed?.settings && parsed?.schedules) {
-        return parsed;
+        return {
+          settings: {
+            theme: parsed.settings.theme ?? 'halloween',
+            bonusAmount:
+              typeof parsed.settings.bonusAmount === 'number'
+                ? parsed.settings.bonusAmount
+                : 10000,
+            activePeriodStart: parsed.settings.activePeriodStart,
+            activePeriodEnd: parsed.settings.activePeriodEnd,
+          },
+          schedules: parsed.schedules,
+        };
       }
     }
   } catch {
@@ -82,7 +90,6 @@ export default function HomePage() {
     });
   };
 
-  const [pendingGrade, setPendingGrade] = useState<Grade | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -111,7 +118,7 @@ export default function HomePage() {
     if (!data || !activePeriod) return {};
     return (
       data.schedules[activePeriod.key] ??
-      initializePeriodSchedule(activePeriod, data.settings.grade)
+      initializePeriodSchedule(activePeriod)
     );
   }, [data, activePeriod]);
 
@@ -123,7 +130,7 @@ export default function HomePage() {
   const metrics = useMemo(
     () =>
       data && activePeriod
-        ? calculatePeriodMetrics(activePeriod, activeSchedule, data.settings.grade)
+        ? calculatePeriodMetrics(activePeriod, activeSchedule)
         : null,
     [data, activePeriod, activeSchedule]
   );
@@ -131,7 +138,7 @@ export default function HomePage() {
   const evaluation = useMemo(
     () =>
       data && cycle
-        ? calculateCycleEvaluation(cycle, data.schedules, data.settings.grade)
+        ? calculateCycleEvaluation(cycle, data.schedules, data.settings.bonusAmount)
         : null,
     [data, cycle]
   );
@@ -142,7 +149,6 @@ export default function HomePage() {
 
   const selectPeriod = (nextPeriod: PeriodRange) => {
     setData((prev) => {
-      if (!prev) return prev;
       const hasSchedule = Boolean(prev.schedules[nextPeriod.key]);
       return {
         settings: {
@@ -154,7 +160,7 @@ export default function HomePage() {
           ? prev.schedules
           : {
               ...prev.schedules,
-              [nextPeriod.key]: initializePeriodSchedule(nextPeriod, prev.settings.grade),
+              [nextPeriod.key]: initializePeriodSchedule(nextPeriod),
             },
       };
     });
@@ -162,10 +168,9 @@ export default function HomePage() {
 
   const handleToggleWfo = (dateKey: string) => {
     setData((prev) => {
-      if (!prev) return prev;
       const current =
         prev.schedules[activePeriod.key] ??
-        initializePeriodSchedule(activePeriod, prev.settings.grade);
+        initializePeriodSchedule(activePeriod);
       const nextSchedule = { ...current };
       if (nextSchedule[dateKey] === 'WFO') {
         delete nextSchedule[dateKey];
@@ -184,10 +189,9 @@ export default function HomePage() {
 
   const handleSetDayStatus = (dateKey: string, status: DayStatus | null) => {
     setData((prev) => {
-      if (!prev) return prev;
       const current =
         prev.schedules[activePeriod.key] ??
-        initializePeriodSchedule(activePeriod, prev.settings.grade);
+        initializePeriodSchedule(activePeriod);
       const nextSchedule = { ...current };
       if (status === null) {
         delete nextSchedule[dateKey];
@@ -204,68 +208,45 @@ export default function HomePage() {
     });
   };
 
-  const handleConfirmGradeChange = () => {
-    if (!pendingGrade) return;
-    const nextGrade = pendingGrade;
-    setPendingGrade(null);
-
-    setData((prev) => {
-      if (!prev) return prev;
-      const updatedSchedules: Record<string, Record<string, DayStatus>> = {};
-      for (const [key, sched] of Object.entries(prev.schedules)) {
-        const [startStr] = key.split('_');
-        const period = getPeriodForDate(new Date(`${startStr}T00:00:00`));
-        updatedSchedules[key] = autoPlanSchedule(period, nextGrade, sched, false);
-      }
-      if (!updatedSchedules[activePeriod.key]) {
-        updatedSchedules[activePeriod.key] = initializePeriodSchedule(activePeriod, nextGrade);
-      }
-
-      return {
-        settings: {
-          ...prev.settings,
-          grade: nextGrade,
-        },
-        schedules: updatedSchedules,
-      };
-    });
+  const handleBonusAmountChange = (nextAmount: number) => {
+    setData((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        bonusAmount: nextAmount,
+      },
+    }));
   };
 
   const handleConfirmReset = () => {
     setConfirmResetOpen(false);
-    setData((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        schedules: {
-          ...prev.schedules,
-          [activePeriod.key]: initializePeriodSchedule(activePeriod, prev.settings.grade),
-        },
-      };
-    });
+    setData((prev) => ({
+      ...prev,
+      schedules: {
+        ...prev.schedules,
+        [activePeriod.key]: initializePeriodSchedule(activePeriod),
+      },
+    }));
   };
 
   const handleThemeChange = (nextTheme: ThemeId) => {
-    setData((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        settings: {
-          ...prev.settings,
-          theme: nextTheme,
-        },
-      };
-    });
+    setData((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        theme: nextTheme,
+      },
+    }));
   };
 
   const handleCopySummary = async () => {
     const text = formatCopySummary(
       activePeriod,
       activeSchedule,
-      data.settings.grade,
       metrics,
       cycle,
-      evaluation
+      evaluation,
+      data.settings.bonusAmount
     );
     try {
       await navigator.clipboard.writeText(text);
@@ -301,13 +282,13 @@ export default function HomePage() {
     <main className="app-backdrop">
       <div ref={dashboardRef} className="layout-container">
         <SettingsPanel
-          grade={data.settings.grade}
+          bonusAmount={data.settings.bonusAmount}
           leaveCount={metrics.leaveDays}
           holidayCount={metrics.holidayDays}
           theme={data.settings.theme}
           copied={copied}
           exporting={exporting}
-          onRequestGradeChange={(next) => setPendingGrade(next)}
+          onBonusAmountChange={handleBonusAmountChange}
           onThemeChange={handleThemeChange}
           onExportPng={handleExportPng}
           onCopySummary={handleCopySummary}
@@ -327,7 +308,7 @@ export default function HomePage() {
         />
 
         <ResultsPanel
-          grade={data.settings.grade}
+          bonusAmount={data.settings.bonusAmount}
           activePeriod={activePeriod}
           metrics={metrics}
           cycle={cycle}
@@ -339,17 +320,9 @@ export default function HomePage() {
       <OnboardingHelper />
 
       <ConfirmModal
-        open={pendingGrade !== null}
-        title="Change Grade & Reset Plan?"
-        message={`Changing your grade to ${pendingGrade ?? ''} requires recalculating your WFO quota. This will regenerate suggested WFO dates and clear your custom WFO selections.`}
-        onCancel={() => setPendingGrade(null)}
-        onConfirm={handleConfirmGradeChange}
-      />
-
-      <ConfirmModal
         open={confirmResetOpen}
         title="Reset Schedule?"
-        message="This will reset your current period schedule back to the default suggested WFO plan and holidays."
+        message="This will reset your current month schedule back to the default suggested WFO plan and holidays."
         onCancel={() => setConfirmResetOpen(false)}
         onConfirm={handleConfirmReset}
       />
