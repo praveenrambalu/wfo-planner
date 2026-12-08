@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { CalendarPanel } from '@/components/CalendarPanel';
+import { CalendarPanel, CalendarViewMode } from '@/components/CalendarPanel';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { OnboardingHelper } from '@/components/OnboardingHelper';
 import { ResultsPanel } from '@/components/ResultsPanel';
@@ -9,6 +9,7 @@ import { SettingsPanel } from '@/components/SettingsPanel';
 import {
   getEvaluationCycle,
   getPeriodForDate,
+  parseDateKey,
   shiftPeriod,
 } from '@/lib/periods';
 import {
@@ -90,9 +91,10 @@ export default function HomePage() {
     });
   };
 
+  const [viewMode, setViewMode] = useState<CalendarViewMode>('monthly');
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<'monthly' | 'quarterly' | null>(null);
   const dashboardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -127,6 +129,17 @@ export default function HomePage() {
     [activePeriod]
   );
 
+  const quarterSchedules = useMemo(() => {
+    if (!data || !cycle) return {};
+    const merged: Record<string, Record<string, DayStatus>> = { ...data.schedules };
+    for (const m of cycle.months) {
+      if (!merged[m.key]) {
+        merged[m.key] = initializePeriodSchedule(m);
+      }
+    }
+    return merged;
+  }, [data, cycle]);
+
   const metrics = useMemo(
     () =>
       data && activePeriod
@@ -138,9 +151,9 @@ export default function HomePage() {
   const evaluation = useMemo(
     () =>
       data && cycle
-        ? calculateCycleEvaluation(cycle, data.schedules, data.settings.bonusAmount)
+        ? calculateCycleEvaluation(cycle, quarterSchedules, data.settings.bonusAmount)
         : null,
-    [data, cycle]
+    [data, cycle, quarterSchedules]
   );
 
   if (!data || !activePeriod || !cycle || !metrics || !evaluation) {
@@ -166,11 +179,19 @@ export default function HomePage() {
     });
   };
 
-  const handleToggleAtOffice = (dateKey: string) => {
+  const getScheduleForKey = (
+    schedules: Record<string, Record<string, DayStatus>>,
+    periodKey: string
+  ) => {
+    if (schedules[periodKey]) return schedules[periodKey];
+    const [startStr] = periodKey.split('_');
+    const targetPeriod = getPeriodForDate(parseDateKey(startStr));
+    return initializePeriodSchedule(targetPeriod);
+  };
+
+  const handleToggleAtOffice = (periodKey: string, dateKey: string) => {
     setData((prev) => {
-      const current =
-        prev.schedules[activePeriod.key] ??
-        initializePeriodSchedule(activePeriod);
+      const current = getScheduleForKey(prev.schedules, periodKey);
       const nextSchedule = { ...current };
       if (nextSchedule[dateKey] === 'At Office') {
         nextSchedule[dateKey] = 'No Show';
@@ -181,17 +202,15 @@ export default function HomePage() {
         ...prev,
         schedules: {
           ...prev.schedules,
-          [activePeriod.key]: nextSchedule,
+          [periodKey]: nextSchedule,
         },
       };
     });
   };
 
-  const handleSetDayStatus = (dateKey: string, status: DayStatus | null) => {
+  const handleSetDayStatus = (periodKey: string, dateKey: string, status: DayStatus | null) => {
     setData((prev) => {
-      const current =
-        prev.schedules[activePeriod.key] ??
-        initializePeriodSchedule(activePeriod);
+      const current = getScheduleForKey(prev.schedules, periodKey);
       const nextSchedule = { ...current };
       if (status === null) {
         delete nextSchedule[dateKey];
@@ -202,7 +221,7 @@ export default function HomePage() {
         ...prev,
         schedules: {
           ...prev.schedules,
-          [activePeriod.key]: nextSchedule,
+          [periodKey]: nextSchedule,
         },
       };
     });
@@ -257,10 +276,17 @@ export default function HomePage() {
     }
   };
 
-  const handleExportPng = async () => {
-    if (!dashboardRef.current || exporting) return;
-    setExporting(true);
+  const handleExportPng = async (mode: 'monthly' | 'quarterly') => {
+    if (!dashboardRef.current || exporting !== null) return;
+    setExporting(mode);
+    const previousMode = viewMode;
     try {
+      if (viewMode !== mode) {
+        setViewMode(mode);
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        );
+      }
       const html2canvas = (await import('html2canvas-pro')).default;
       const canvas = await html2canvas(dashboardRef.current, {
         scale: 2,
@@ -270,11 +296,17 @@ export default function HomePage() {
       const shortMonth = activePeriod.start.toLocaleString('en-US', { month: 'short' });
       const year = activePeriod.start.getFullYear();
       const link = document.createElement('a');
-      link.download = `WFO_Plan_${shortMonth}_${year}.png`;
+      link.download =
+        mode === 'monthly'
+          ? `WFO_Plan_Monthly_${shortMonth}_${year}.png`
+          : `WFO_Plan_Quarterly_Q${cycle.quarterNumber}_${year}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     } finally {
-      setExporting(false);
+      if (previousMode !== mode) {
+        setViewMode(previousMode);
+      }
+      setExporting(null);
     }
   };
 
@@ -283,8 +315,12 @@ export default function HomePage() {
       <div ref={dashboardRef} className="layout-container">
         <SettingsPanel
           bonusAmount={data.settings.bonusAmount}
-          attendedCount={metrics.attendedDays}
-          noShowCount={metrics.noShowDays}
+          attendedCount={
+            viewMode === 'monthly' ? metrics.attendedDays : evaluation.quarterAttended
+          }
+          noShowCount={
+            viewMode === 'monthly' ? metrics.noShowDays : evaluation.quarterNoShow
+          }
           holidayCount={metrics.holidayDays}
           theme={data.settings.theme}
           copied={copied}
@@ -298,12 +334,16 @@ export default function HomePage() {
 
         <CalendarPanel
           theme={data.settings.theme}
+          viewMode={viewMode}
           period={activePeriod}
           cycle={cycle}
-          schedule={activeSchedule}
-          mood={evaluation.mood}
+          allSchedules={quarterSchedules}
+          evaluation={evaluation}
+          onViewModeChange={setViewMode}
           onPrevPeriod={() => selectPeriod(shiftPeriod(activePeriod, -1))}
           onNextPeriod={() => selectPeriod(shiftPeriod(activePeriod, 1))}
+          onPrevQuarter={() => selectPeriod(shiftPeriod(activePeriod, -3))}
+          onNextQuarter={() => selectPeriod(shiftPeriod(activePeriod, 3))}
           onToggleAtOffice={handleToggleAtOffice}
           onSetDayStatus={handleSetDayStatus}
         />

@@ -81,7 +81,7 @@ export function calculatePeriodMetrics(
   const workingDays = Math.max(0, totalWeekdays - holidayDays);
   const attendedDays = atOfficeDays + exceptionDays + leaveDays + halfDayLeaveDays;
   const wfoPct =
-    workingDays === 0 ? 100 : Math.min(100, Math.round((attendedDays / workingDays) * 1000) / 10);
+    workingDays === 0 ? 100 : Math.min(100, Math.round((attendedDays / workingDays) * 100));
   const tier = getBonusTier(wfoPct);
 
   return {
@@ -121,7 +121,7 @@ export function calculateCycleEvaluation(
   const quarterPct =
     quarterWorkingDays === 0
       ? 100
-      : Math.min(100, Math.round((quarterAttended / quarterWorkingDays) * 1000) / 10);
+      : Math.min(100, Math.round((quarterAttended / quarterWorkingDays) * 100));
 
   const tier = getBonusTier(quarterPct);
   const anticipatedBonus = Math.round(((Math.max(0, bonusAmount) * tier.bonusPct) / 100) * 100) / 100;

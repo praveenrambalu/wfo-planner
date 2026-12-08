@@ -22,10 +22,10 @@ interface SettingsPanelProps {
   holidayCount: number;
   theme: ThemeId;
   copied: boolean;
-  exporting: boolean;
+  exporting: 'monthly' | 'quarterly' | null;
   onBonusAmountChange: (nextAmount: number) => void;
   onThemeChange: (nextTheme: ThemeId) => void;
-  onExportPng: () => void;
+  onExportPng: (mode: 'monthly' | 'quarterly') => void;
   onCopySummary: () => void;
   onRequestReset: () => void;
 }
@@ -128,41 +128,57 @@ export function SettingsPanel({
         </button>
       </div>
 
-      <div className="mt-auto pt-4 flex gap-2">
-        <button
-          type="button"
-          className="action-btn flex-1"
-          onClick={onExportPng}
-          disabled={exporting}
-          title="Export calendar as PNG"
-        >
-          <Download className="w-4 h-4" />
-          <span>{exporting ? 'Exporting...' : 'Export'}</span>
-        </button>
+      <div className="mt-auto pt-4 flex flex-col gap-2">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            className="action-btn text-xs"
+            onClick={() => onExportPng('monthly')}
+            disabled={exporting !== null}
+            title="Export Monthly calendar, percentage & allowance as PNG"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span>{exporting === 'monthly' ? 'Exporting...' : 'Monthly'}</span>
+          </button>
 
-        <button
-          type="button"
-          className="action-btn"
-          onClick={onCopySummary}
-          title="Copy Summary"
-          aria-label="Copy Summary"
-        >
-          {copied ? (
-            <Check className="w-4 h-4" style={{ color: 'var(--color-success)' }} />
-          ) : (
-            <Copy className="w-4 h-4" />
-          )}
-        </button>
+          <button
+            type="button"
+            className="action-btn text-xs"
+            onClick={() => onExportPng('quarterly')}
+            disabled={exporting !== null}
+            title="Export Quarterly calendar, percentage & allowance as PNG"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span>{exporting === 'quarterly' ? 'Exporting...' : 'Quarterly'}</span>
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className="action-btn"
-          onClick={onRequestReset}
-          title="Reset schedule"
-          aria-label="Reset schedule"
-        >
-          <RotateCcw className="w-4 h-4" />
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="action-btn flex-1"
+            onClick={onCopySummary}
+            title="Copy Summary"
+            aria-label="Copy Summary"
+          >
+            {copied ? (
+              <Check className="w-4 h-4" style={{ color: 'var(--color-success)' }} />
+            ) : (
+              <Copy className="w-4 h-4" />
+            )}
+            <span>{copied ? 'Copied' : 'Copy Summary'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="action-btn"
+            onClick={onRequestReset}
+            title="Reset schedule"
+            aria-label="Reset schedule"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
+        </div>
       </div>
     </aside>
   );
