@@ -539,10 +539,10 @@ body {
 }
 
 .calendar-cell.at-office {
-  background: #16a34a;
-  border-color: #15803d;
-  color: #ffffff;
-  box-shadow: 0 4px 10px rgba(22, 163, 74, 0.28);
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.12);
 }
 
 .calendar-cell.exception {
@@ -605,24 +605,55 @@ body {
 
 .quarterly-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .quarterly-month-card {
   background: var(--surface-sub);
   border: 1px solid var(--surface-sub-border);
   border-radius: var(--radius-md);
-  padding: 12px;
+  padding: 10px;
+  min-width: 0;
+}
+
+.quarterly-month-card .calendar-weekdays,
+.quarterly-month-card .calendar-grid {
+  gap: 3px;
+}
+
+.quarterly-month-card .calendar-weekday {
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+  padding: 2px 0;
+}
+
+.quarterly-month-card .calendar-cell {
+  padding: 3px 4px;
+  border-radius: 6px;
 }
 
 .quarterly-month-card .cell-date-num {
-  font-size: 0.9rem;
+  font-size: 0.78rem;
 }
 
 .quarterly-month-card .cell-icon-box {
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
+}
+
+.layout-container.quarterly-mode {
+  max-width: 1440px;
+}
+
+.layout-container.exporting-snapshot .settings-panel {
+  display: none !important;
+}
+
+@media (max-width: 900px) {
+  .quarterly-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .calendar-cell.weekend {

@@ -283,10 +283,10 @@ export default function HomePage() {
     try {
       if (viewMode !== mode) {
         setViewMode(mode);
-        await new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-        );
       }
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      );
       const html2canvas = (await import('html2canvas-pro')).default;
       const canvas = await html2canvas(dashboardRef.current, {
         scale: 2,
@@ -312,7 +312,10 @@ export default function HomePage() {
 
   return (
     <main className="app-backdrop">
-      <div ref={dashboardRef} className="layout-container">
+      <div
+        ref={dashboardRef}
+        className={`layout-container ${viewMode === 'quarterly' ? 'quarterly-mode' : ''} ${exporting !== null ? 'exporting-snapshot' : ''}`}
+      >
         <SettingsPanel
           bonusAmount={data.settings.bonusAmount}
           attendedCount={
