@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Working Day Percentage Calculator</title>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        background: #f4f6f9;
+        margin: 0;
+        padding: 20px;
+        color: #222;
+      }
+
+      .container {
+        max-width: 650px;
+        margin: 30px auto;
+        background: white;
+        padding: 24px;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      }
+
+      h2 {
+        text-align: center;
+        margin-bottom: 24px;
+      }
+
+      .month-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      label {
+        display: block;
+        font-size: 13px;
+        margin-bottom: 6px;
+        color: #555;
+      }
+
+      input {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        font-size: 16px;
+      }
+
+      .result {
+        background: #f0f7ff;
+        padding: 16px;
+        border-radius: 8px;
+        margin-top: 20px;
+      }
+
+      .result p {
+        margin: 8px 0;
+      }
+
+      .percentage {
+        font-size: 28px;
+        font-weight: bold;
+        color: #1565c0;
+      }
+
+      .overall {
+        background: #e8f5e9;
+        padding: 18px;
+        border-radius: 8px;
+        margin-top: 20px;
+        text-align: center;
+      }
+
+      .overall .percentage {
+        color: #2e7d32;
+      }
+
+      button {
+        width: 100%;
+        padding: 12px;
+        border: none;
+        background: #1565c0;
+        color: white;
+        font-size: 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        margin-top: 20px;
+      }
+
+      button:hover {
+        background: #0d47a1;
+      }
+
+      @media (max-width: 480px) {
+        .container {
+          padding: 16px;
+        }
+
+        .month-row {
+          gap: 8px;
+        }
+
+        input {
+          padding: 8px;
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <h2>Working Day Percentage Calculator</h2>
+
+      <div id="months"></div>
+
+      <div class="overall">
+        <p>Overall Working Day Percentage</p>
+        <div class="percentage" id="overallPercentage">0%</div>
+        <p id="overallSummary"></p>
+      </div>
+    </div>
+
+    <script>
+      const months = [
+        { name: 'Month 1', working: 15, total: 21 },
+        { name: 'Month 2', working: 17, total: 21 },
+        { name: 'Month 3', working: 17, total: 22 },
+      ];
+
+      function renderMonths() {
+        const container = document.getElementById('months');
+        container.innerHTML = '';
+
+        months.forEach((month, index) => {
+          const row = document.createElement('div');
+          row.innerHTML = `
+          <h3>${month.name}</h3>
+
+          <div class="month-row">
+            <div>
+              <label>Working Days</label>
+              <input type="number" min="0"
+                value="${month.working}"
+                onchange="updateMonth(${index}, 'working', this.value)">
+            </div>
+
+            <div>
+              <label>Total Days</label>
+              <input type="number" min="1"
+                value="${month.total}"
+                onchange="updateMonth(${index}, 'total', this.value)">
+            </div>
+
+            <div>
+              <label>Percentage</label>
+              <input type="text"
+                value="${calculatePercentage(month.working, month.total)}%"
+                readonly>
+            </div>
+          </div>
+        `;
+
+          container.appendChild(row);
+        });
+
+        calculateOverall();
+      }
+
+      function calculatePercentage(working, total) {
+        if (total <= 0) return '0.00';
+        return ((working / total) * 100).toFixed(2);
+      }
+
+      function updateMonth(index, field, value) {
+        months[index][field] = Math.max(0, Number(value) || 0);
+        renderMonths();
+      }
+
+      function calculateOverall() {
+        const totalWorking = months.reduce(
+          (sum, month) => sum + month.working,
+          0,
+        );
+
+        const totalDays = months.reduce((sum, month) => sum + month.total, 0);
+
+        const percentage =
+          totalDays > 0
+            ? ((totalWorking / totalDays) * 100).toFixed(2)
+            : '0.00';
+
+        document.getElementById('overallPercentage').textContent =
+          percentage + '%';
+
+        document.getElementById('overallSummary').textContent =
+          `${totalWorking} working days out of ${totalDays} total days`;
+      }
+
+      function addMonth() {
+        const name = prompt('Enter month name:');
+
+        if (!name) return;
+
+        months.push({
+          name: name,
+          working: 0,
+          total: 0,
+        });
+
+        renderMonths();
+      }
+
+      renderMonths();
+    </script>
+  </body>
+</html>
