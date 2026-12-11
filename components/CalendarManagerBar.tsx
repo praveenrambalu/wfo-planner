@@ -4,10 +4,12 @@ import React, { useState } from 'react';
 import {
   Check,
   Edit3,
+  Lock,
   LogOut,
   Plus,
   Share2,
   Trash2,
+  Unlock,
   Users,
   X,
 } from 'lucide-react';
@@ -20,6 +22,8 @@ interface CalendarManagerBarProps {
   activeCalendarId: string;
   activeRole: 'owner' | ShareRole | null;
   ownedCount: number;
+  viewOnlyLock: boolean;
+  onToggleViewOnly: () => void;
   onSelectCalendar: (id: string) => void;
   onCreateCalendar: (name: string) => Promise<void>;
   onRenameCalendar: (id: string, name: string) => Promise<void>;
@@ -35,6 +39,8 @@ export function CalendarManagerBar({
   activeCalendarId,
   activeRole,
   ownedCount,
+  viewOnlyLock,
+  onToggleViewOnly,
   onSelectCalendar,
   onCreateCalendar,
   onRenameCalendar,
@@ -202,16 +208,49 @@ export function CalendarManagerBar({
           </div>
         )}
 
-        {activeRole === 'viewer' && (
+        {activeRole === 'viewer' ? (
           <span
-            className="text-[11px] font-bold px-2.5 py-1 rounded-full"
+            className="text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1"
             style={{
               background: 'var(--color-warning-bg)',
               color: 'var(--color-warning-text)',
             }}
           >
-            View Only
+            <Lock className="w-3 h-3" />
+            <span>View Only</span>
           </span>
+        ) : (
+          <button
+            type="button"
+            className="action-btn text-xs py-1.5 px-2.5"
+            style={
+              viewOnlyLock
+                ? {
+                    background: 'var(--color-warning-bg)',
+                    borderColor: 'var(--color-warning)',
+                    color: 'var(--color-warning-text)',
+                  }
+                : undefined
+            }
+            onClick={onToggleViewOnly}
+            title={
+              viewOnlyLock
+                ? 'View Only is active — click to unlock editing'
+                : 'Lock calendar to View Only to prevent accidental changes'
+            }
+          >
+            {viewOnlyLock ? (
+              <>
+                <Lock className="w-3.5 h-3.5" />
+                <span>View Only</span>
+              </>
+            ) : (
+              <>
+                <Unlock className="w-3.5 h-3.5" />
+                <span>Edit Mode</span>
+              </>
+            )}
+          </button>
         )}
       </div>
 

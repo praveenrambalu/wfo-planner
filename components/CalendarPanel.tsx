@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Building2,
   Calendar as CalendarIcon,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
   Circle,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   Sparkles,
   Umbrella,
+  X,
   XCircle,
 } from 'lucide-react';
 import { getHolidayName } from '@/lib/holidays';
@@ -50,6 +52,10 @@ interface CalendarPanelProps {
   onNextQuarter: () => void;
   onToggleAtOffice: (periodKey: string, dateKey: string) => void;
   onSetDayStatus: (periodKey: string, dateKey: string, status: DayStatus | null) => void;
+  onBulkSetDayStatus: (
+    targets: Array<{ periodKey: string; dateKey: string }>,
+    status: DayStatus | null
+  ) => void;
 }
 
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -84,13 +90,38 @@ export function CalendarPanel({
   onNextQuarter,
   onToggleAtOffice,
   onSetDayStatus,
+  onBulkSetDayStatus,
 }: CalendarPanelProps) {
   const themeMeta = THEMES[theme];
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [showSpeech, setShowSpeech] = useState(false);
   const [speechIdx, setSpeechIdx] = useState(0);
+  const [multiSelectMode, setMultiSelectMode] = useState(false);
+  const [selectedDates, setSelectedDates] = useState<Record<string, { periodKey: string; dateKey: string }>>({});
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const selectedList = Object.values(selectedDates);
+  const selectedCount = selectedList.length;
+
+  const toggleDateSelection = (periodKey: string, dateKey: string) => {
+    const compositeKey = `${periodKey}::${dateKey}`;
+    setSelectedDates((prev) => {
+      const next = { ...prev };
+      if (next[compositeKey]) {
+        delete next[compositeKey];
+      } else {
+        next[compositeKey] = { periodKey, dateKey };
+      }
+      return next;
+    });
+  };
+
+  const applyBulkStatus = (status: DayStatus | null) => {
+    if (selectedCount === 0) return;
+    onBulkSetDayStatus(selectedList, status);
+    setSelectedDates({});
+  };
 
   const pickRandomSpeech = () => {
     const count = themeMeta.speech[evaluation.mood].length;
@@ -190,14 +221,22 @@ export function CalendarPanel({
               icon = <Sparkles className={iconSize} />;
             }
 
+            const isSelected =
+              !readOnly &&
+              multiSelectMode &&
+              Boolean(selectedDates[`${targetPeriod.key}::${dateKey}`]);
+
             return (
               <button
                 key={dateKey}
                 type="button"
                 disabled={slot.isWeekend}
-                className={`calendar-cell ${cellClass}`}
+                className={`calendar-cell ${cellClass} ${isSelected ? 'selected-multi' : ''}`}
                 onClick={() => {
-                  if (!slot.isWeekend && !readOnly) {
+                  if (slot.isWeekend || readOnly) return;
+                  if (multiSelectMode) {
+                    toggleDateSelection(targetPeriod.key, dateKey);
+                  } else {
                     onToggleAtOffice(targetPeriod.key, dateKey);
                   }
                 }}
@@ -278,6 +317,30 @@ export function CalendarPanel({
             </button>
           </div>
 
+          {!readOnly && (
+            <button
+              type="button"
+              className="action-btn text-xs py-1.5 px-2.5 multi-select-toggle"
+              style={
+                multiSelectMode
+                  ? {
+                      background: 'var(--color-indigo)',
+                      borderColor: 'var(--color-indigo)',
+                      color: '#ffffff',
+                    }
+                  : undefined
+              }
+              onClick={() => {
+                setMultiSelectMode((prev) => !prev);
+                setSelectedDates({});
+              }}
+              title="Select multiple dates to change status at once"
+            >
+              <CheckSquare className="w-3.5 h-3.5" />
+              <span>{multiSelectMode ? 'Done' : 'Multi-Select'}</span>
+            </button>
+          )}
+
           <div className="period-nav">
             <button
               type="button"
@@ -302,6 +365,92 @@ export function CalendarPanel({
           </div>
         </div>
       </header>
+
+      {!readOnly && multiSelectMode && (
+        <div className="bulk-action-bar">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-extrabold">
+              {selectedCount} {selectedCount === 1 ? 'date' : 'dates'} selected
+            </span>
+            {selectedCount > 0 && (
+              <button
+                type="button"
+                className="text-[11px] font-bold underline bg-transparent border-none cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                onClick={() => setSelectedDates({})}
+              >
+                Clear selection
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={selectedCount === 0}
+              className="action-btn text-[11px] py-1 px-2"
+              onClick={() => applyBulkStatus('At Office')}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ background: '#16a34a' }} />
+              <span>At Office</span>
+            </button>
+            <button
+              type="button"
+              disabled={selectedCount === 0}
+              className="action-btn text-[11px] py-1 px-2"
+              onClick={() => applyBulkStatus('Exception')}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ background: '#ea580c' }} />
+              <span>Exception</span>
+            </button>
+            <button
+              type="button"
+              disabled={selectedCount === 0}
+              className="action-btn text-[11px] py-1 px-2"
+              onClick={() => applyBulkStatus('Leave')}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ background: '#2563eb' }} />
+              <span>Leave</span>
+            </button>
+            <button
+              type="button"
+              disabled={selectedCount === 0}
+              className="action-btn text-[11px] py-1 px-2"
+              onClick={() => applyBulkStatus('Half Day Leave')}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ background: '#db2777' }} />
+              <span>Half Day</span>
+            </button>
+            <button
+              type="button"
+              disabled={selectedCount === 0}
+              className="action-btn text-[11px] py-1 px-2"
+              onClick={() => applyBulkStatus('No Show')}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ background: '#dc2626' }} />
+              <span>No Show</span>
+            </button>
+            <button
+              type="button"
+              disabled={selectedCount === 0}
+              className="action-btn text-[11px] py-1 px-2"
+              onClick={() => applyBulkStatus('Holiday')}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ background: '#7c3aed' }} />
+              <span>Holiday</span>
+            </button>
+            <button
+              type="button"
+              disabled={selectedCount === 0}
+              className="action-btn text-[11px] py-1 px-2"
+              onClick={() => applyBulkStatus(null)}
+            >
+              <X className="w-3 h-3 opacity-70" />
+              <span>Clear</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {viewMode === 'monthly' ? (
         renderMonthGrid(period, false)

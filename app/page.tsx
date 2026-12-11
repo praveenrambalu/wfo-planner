@@ -68,6 +68,7 @@ export default function HomePage() {
   const [retryTick, setRetryTick] = useState(0);
 
   const [viewMode, setViewMode] = useState<CalendarViewMode>('monthly');
+  const [viewOnlyLock, setViewOnlyLock] = useState(true);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -166,7 +167,7 @@ export default function HomePage() {
     return getUserAccessRole(activeCalendar, user);
   }, [activeCalendar, user]);
 
-  const isReadOnly = activeRole === 'viewer';
+  const isReadOnly = activeRole === 'viewer' || viewOnlyLock;
 
   const activeTheme: ThemeId = useMemo(
     () => normalizeTheme(activeCalendar?.settings?.theme),
@@ -348,6 +349,25 @@ export default function HomePage() {
     });
   };
 
+  const handleBulkSetDayStatus = (
+    targets: Array<{ periodKey: string; dateKey: string }>,
+    status: DayStatus | null
+  ) => {
+    if (isReadOnly || targets.length === 0) return;
+    const nextSchedules = { ...(activeCalendar.schedules ?? {}) };
+    for (const { periodKey, dateKey } of targets) {
+      const current = getScheduleForKey(nextSchedules, periodKey);
+      const updated = { ...current };
+      if (status === null) {
+        delete updated[dateKey];
+      } else {
+        updated[dateKey] = status;
+      }
+      nextSchedules[periodKey] = updated;
+    }
+    persistCalendarUpdate(activeCalendar.settings, nextSchedules);
+  };
+
   const handleBonusAmountChange = (nextAmount: number) => {
     if (isReadOnly) return;
     persistCalendarUpdate(
@@ -464,6 +484,8 @@ export default function HomePage() {
         activeCalendarId={activeCalendar.id}
         activeRole={activeRole}
         ownedCount={ownedCount}
+        viewOnlyLock={viewOnlyLock}
+        onToggleViewOnly={() => setViewOnlyLock((prev) => !prev)}
         onSelectCalendar={(id) => setActiveCalendarId(id)}
         onCreateCalendar={handleCreateCalendar}
         onRenameCalendar={handleRenameCalendar}
@@ -511,6 +533,7 @@ export default function HomePage() {
           onNextQuarter={() => selectPeriod(shiftPeriod(activePeriod, 3))}
           onToggleAtOffice={handleToggleAtOffice}
           onSetDayStatus={handleSetDayStatus}
+          onBulkSetDayStatus={handleBulkSetDayStatus}
         />
 
         <ResultsPanel

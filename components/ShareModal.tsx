@@ -114,43 +114,47 @@ export function ShareModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="card max-w-md w-full" style={{ padding: '22px' }}>
+      <div className="card max-w-md w-full max-h-[90vh] overflow-y-auto" style={{ padding: '20px' }}>
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-extrabold m-0">Share &ldquo;{calendar.name}&rdquo;</h3>
-          <button type="button" className="period-nav-btn" onClick={onClose} aria-label="Close">
+          <h3 className="text-base font-extrabold m-0 truncate pr-2">
+            Share &ldquo;{calendar.name}&rdquo;
+          </h3>
+          <button type="button" className="period-nav-btn shrink-0" onClick={onClose} aria-label="Close">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleInvite} className="flex gap-2 mb-3">
+        <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-2 mb-3">
           <input
             type="email"
             value={inviteEmail}
             onChange={(e) => setInviteEmail(e.target.value)}
             placeholder="teammate@company.com"
-            className="readout-box flex-1 outline-none text-xs"
+            className="readout-box flex-1 min-w-0 w-full outline-none text-xs"
           />
-          <select
-            value={inviteRole}
-            onChange={(e) => setInviteRole(e.target.value as ShareRole)}
-            className="readout-box text-xs outline-none"
-          >
-            <option value="editor">Editor</option>
-            <option value="viewer">Viewer</option>
-          </select>
-          <button
-            type="submit"
-            disabled={saving}
-            className="action-btn text-xs"
-            style={{
-              background: 'var(--color-indigo)',
-              borderColor: 'var(--color-indigo)',
-              color: '#ffffff',
-            }}
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Add</span>
-          </button>
+          <div className="flex gap-2 shrink-0">
+            <select
+              value={inviteRole}
+              onChange={(e) => setInviteRole(e.target.value as ShareRole)}
+              className="readout-box flex-1 sm:flex-none text-xs outline-none"
+            >
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+            </select>
+            <button
+              type="submit"
+              disabled={saving}
+              className="action-btn text-xs shrink-0"
+              style={{
+                background: 'var(--color-indigo)',
+                borderColor: 'var(--color-indigo)',
+                color: '#ffffff',
+              }}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Add</span>
+            </button>
+          </div>
         </form>
 
         {error && <div className="status-banner danger text-xs mb-3">{error}</div>}
@@ -197,12 +201,12 @@ export function ShareModal({
 
         <div className="pt-3 border-t" style={{ borderColor: 'var(--divider-color)' }}>
           <span className="field-label">LINK SHARING</span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <select
               value={linkAccess}
               disabled={saving}
               onChange={(e) => handleLinkAccessChange(e.target.value as LinkAccess)}
-              className="readout-box flex-1 text-xs outline-none"
+              className="readout-box flex-1 min-w-0 w-full text-xs outline-none"
             >
               <option value="restricted">Restricted (Invited emails only)</option>
               <option value="viewer">Anyone signed in with link can view</option>
@@ -210,7 +214,7 @@ export function ShareModal({
             </select>
             <button
               type="button"
-              className="action-btn text-xs"
+              className="action-btn text-xs shrink-0"
               onClick={handleCopyLink}
             >
               {copiedLink ? (
