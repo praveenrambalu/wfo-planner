@@ -1,11 +1,27 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { User, onAuthStateChanged, signOut } from 'firebase/auth';
+import { AuthScreen } from '@/components/AuthScreen';
+import { CalendarManagerBar } from '@/components/CalendarManagerBar';
 import { CalendarPanel, CalendarViewMode } from '@/components/CalendarPanel';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { OnboardingHelper } from '@/components/OnboardingHelper';
 import { ResultsPanel } from '@/components/ResultsPanel';
 import { SettingsPanel } from '@/components/SettingsPanel';
+import { ShareModal } from '@/components/ShareModal';
+import {
+  createCalendarDoc,
+  deleteCalendarDoc,
+  getUserAccessRole,
+  renameCalendarDoc,
+  subscribeCalendarById,
+  subscribeUserCalendars,
+  updateCalendarSettingsAndSchedules,
+  updateCalendarSharing,
+  upsertUserProfile,
+} from '@/lib/calendarsDb';
+import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import {
   getEvaluationCycle,
   getPeriodForDate,
@@ -19,110 +35,164 @@ import {
   initializePeriodSchedule,
 } from '@/lib/quota';
 import {
+  CalendarDocument,
   DayStatus,
+  LinkAccess,
   PeriodRange,
-  PlannerData,
+  PlannerSettings,
+  ShareRole,
   ThemeId,
 } from '@/lib/types';
 
-const STORAGE_KEY = 'wfo-planner-data-v3';
-
-function buildInitialData(): PlannerData {
-  const initialPeriod = getPeriodForDate(new Date());
-  return {
-    settings: {
-      theme: 'halloween',
-      bonusAmount: 10000,
-      activePeriodStart: initialPeriod.start.toISOString(),
-      activePeriodEnd: initialPeriod.end.toISOString(),
-    },
-    schedules: {
-      [initialPeriod.key]: initializePeriodSchedule(initialPeriod),
-    },
-  };
-}
-
-const subscribeNoop = () => () => {};
-
-function loadOrBuildData(): PlannerData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PlannerData;
-      if (parsed?.settings && parsed?.schedules) {
-        return {
-          settings: {
-            theme: parsed.settings.theme ?? 'halloween',
-            bonusAmount:
-              typeof parsed.settings.bonusAmount === 'number'
-                ? parsed.settings.bonusAmount
-                : 10000,
-            activePeriodStart: parsed.settings.activePeriodStart,
-            activePeriodEnd: parsed.settings.activePeriodEnd,
-          },
-          schedules: parsed.schedules,
-        };
-      }
-    }
-  } catch {
-    // Fallback to initial data
+function normalizeTheme(rawTheme: unknown): ThemeId {
+  if (
+    rawTheme === 'default' ||
+    rawTheme === 'wfc' ||
+    rawTheme === 'wfa' ||
+    rawTheme === 'wfo' ||
+    rawTheme === 'dark'
+  ) {
+    return rawTheme;
   }
-  return buildInitialData();
+  return 'default';
 }
 
 export default function HomePage() {
-  const isClient = useSyncExternalStore(
-    subscribeNoop,
-    () => true,
-    () => false
-  );
-  const initialClientData = useMemo(
-    () => (isClient ? loadOrBuildData() : null),
-    [isClient]
-  );
-  const [userData, setUserData] = useState<PlannerData | null>(null);
-  const data = userData ?? initialClientData;
-
-  const setData = (updater: (prev: PlannerData) => PlannerData) => {
-    setUserData((prev) => {
-      const base = prev ?? initialClientData;
-      if (!base) return prev;
-      return updater(base);
-    });
-  };
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
+  const [calendars, setCalendars] = useState<CalendarDocument[]>([]);
+  const [linkCalendar, setLinkCalendar] = useState<CalendarDocument | null>(null);
+  const [activeCalendarId, setActiveCalendarId] = useState<string>('');
+  const [calendarsLoaded, setCalendarsLoaded] = useState(false);
+  const [dbError, setDbError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
   const [viewMode, setViewMode] = useState<CalendarViewMode>('monthly');
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState<'monthly' | 'quarterly' | null>(null);
   const dashboardRef = useRef<HTMLDivElement | null>(null);
+  const autoCreatedRef = useRef(false);
+
+  // 1. Firebase Auth listener
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) return;
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (nextUser) {
+        upsertUserProfile(nextUser).catch(() => {});
+      } else {
+        setCalendars([]);
+        setLinkCalendar(null);
+        setActiveCalendarId('');
+        setCalendarsLoaded(false);
+        autoCreatedRef.current = false;
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // 2. Subscribe to user's owned & shared calendars
+  useEffect(() => {
+    if (!user) return;
+    const unsub = subscribeUserCalendars(
+      user,
+      (list) => {
+        setCalendars(list);
+        setCalendarsLoaded(true);
+        setDbError(null);
+      },
+      (err) => {
+        setCalendarsLoaded(true);
+        setDbError(err.message || 'Failed to load calendars from Firestore.');
+      }
+    );
+    return () => unsub();
+  }, [user, retryTick]);
+
+  // 3. Support ?calendar=<id> direct share links
+  useEffect(() => {
+    if (!user || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const sharedId = params.get('calendar');
+    if (!sharedId) return;
+
+    const unsub = subscribeCalendarById(sharedId, (cal) => {
+      if (cal && getUserAccessRole(cal, user)) {
+        setLinkCalendar(cal);
+        setActiveCalendarId(cal.id);
+      }
+    });
+    return () => unsub();
+  }, [user]);
+
+  // 4. Auto-create initial "WFO" calendar if user has none
+  useEffect(() => {
+    if (!user || !calendarsLoaded || dbError || autoCreatedRef.current) return;
+    const owned = calendars.filter((c) => c.ownerId === user.uid);
+    if (owned.length === 0 && !linkCalendar) {
+      autoCreatedRef.current = true;
+      createCalendarDoc(user, 'WFO')
+        .then((newId) => setActiveCalendarId(newId))
+        .catch((err: unknown) => {
+          autoCreatedRef.current = false;
+          setDbError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to create your initial calendar in Firestore.'
+          );
+        });
+    }
+  }, [user, calendarsLoaded, dbError, calendars, linkCalendar]);
+
+  const allCalendars = useMemo(() => {
+    const map = new Map<string, CalendarDocument>();
+    for (const c of calendars) map.set(c.id, c);
+    if (linkCalendar && !map.has(linkCalendar.id)) {
+      map.set(linkCalendar.id, linkCalendar);
+    }
+    return Array.from(map.values());
+  }, [calendars, linkCalendar]);
+
+  const activeCalendar = useMemo(() => {
+    if (allCalendars.length === 0) return null;
+    return allCalendars.find((c) => c.id === activeCalendarId) ?? allCalendars[0];
+  }, [allCalendars, activeCalendarId]);
+
+  const activeRole = useMemo(() => {
+    if (!activeCalendar || !user) return null;
+    return getUserAccessRole(activeCalendar, user);
+  }, [activeCalendar, user]);
+
+  const isReadOnly = activeRole === 'viewer';
+
+  const activeTheme: ThemeId = useMemo(
+    () => normalizeTheme(activeCalendar?.settings?.theme),
+    [activeCalendar]
+  );
 
   useEffect(() => {
-    if (!data) return;
-    document.documentElement.setAttribute('data-theme', data.settings.theme);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [data]);
+    document.documentElement.setAttribute('data-theme', activeTheme);
+  }, [activeTheme]);
 
   const activePeriod: PeriodRange | null = useMemo(() => {
-    if (!data) return null;
-    const startDate = new Date(data.settings.activePeriodStart);
+    if (!activeCalendar) return null;
+    const startDate = new Date(activeCalendar.settings.activePeriodStart);
     if (Number.isNaN(startDate.getTime())) {
       return getPeriodForDate(new Date());
     }
     return getPeriodForDate(startDate);
-  }, [data]);
+  }, [activeCalendar]);
 
   const activeSchedule = useMemo(() => {
-    if (!data || !activePeriod) return {};
+    if (!activeCalendar || !activePeriod) return {};
     return (
-      data.schedules[activePeriod.key] ??
+      activeCalendar.schedules?.[activePeriod.key] ??
       initializePeriodSchedule(activePeriod)
     );
-  }, [data, activePeriod]);
+  }, [activeCalendar, activePeriod]);
 
   const cycle = useMemo(
     () => (activePeriod ? getEvaluationCycle(activePeriod) : null),
@@ -130,53 +200,114 @@ export default function HomePage() {
   );
 
   const quarterSchedules = useMemo(() => {
-    if (!data || !cycle) return {};
-    const merged: Record<string, Record<string, DayStatus>> = { ...data.schedules };
+    if (!activeCalendar || !cycle) return {};
+    const merged: Record<string, Record<string, DayStatus>> = {
+      ...(activeCalendar.schedules ?? {}),
+    };
     for (const m of cycle.months) {
       if (!merged[m.key]) {
         merged[m.key] = initializePeriodSchedule(m);
       }
     }
     return merged;
-  }, [data, cycle]);
+  }, [activeCalendar, cycle]);
 
   const metrics = useMemo(
     () =>
-      data && activePeriod
+      activeCalendar && activePeriod
         ? calculatePeriodMetrics(activePeriod, activeSchedule)
         : null,
-    [data, activePeriod, activeSchedule]
+    [activeCalendar, activePeriod, activeSchedule]
   );
 
   const evaluation = useMemo(
     () =>
-      data && cycle
-        ? calculateCycleEvaluation(cycle, quarterSchedules, data.settings.bonusAmount)
+      activeCalendar && cycle
+        ? calculateCycleEvaluation(
+            cycle,
+            quarterSchedules,
+            activeCalendar.settings?.bonusAmount ?? 10000
+          )
         : null,
-    [data, cycle, quarterSchedules]
+    [activeCalendar, cycle, quarterSchedules]
   );
 
-  if (!data || !activePeriod || !cycle || !metrics || !evaluation) {
+  if (!authReady) {
     return <main className="app-backdrop" />;
   }
 
+  if (!isFirebaseConfigured || !user) {
+    return <AuthScreen />;
+  }
+
+  if (!activeCalendar || !activePeriod || !cycle || !metrics || !evaluation) {
+    return (
+      <main className="app-backdrop">
+        <div className="card p-6 max-w-md w-full flex flex-col gap-3">
+          <div className="text-sm font-extrabold">
+            {dbError ? 'Could not load calendars' : 'Loading your calendars...'}
+          </div>
+          {dbError && (
+            <>
+              <div className="status-banner danger text-xs">{dbError}</div>
+              <p className="text-xs m-0" style={{ color: 'var(--text-muted)' }}>
+                Make sure <strong>Cloud Firestore</strong> is created in your Firebase Console and{' '}
+                <code>firestore.rules</code> are published.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="action-btn text-xs"
+                  onClick={() => {
+                    autoCreatedRef.current = false;
+                    setCalendarsLoaded(false);
+                    setDbError(null);
+                    setRetryTick((t) => t + 1);
+                  }}
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  className="action-btn text-xs"
+                  onClick={() => auth && signOut(auth)}
+                >
+                  Sign Out
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+    );
+  }
+
+  const persistCalendarUpdate = (
+    nextSettings: PlannerSettings,
+    nextSchedules: Record<string, Record<string, DayStatus>>
+  ) => {
+    updateCalendarSettingsAndSchedules(
+      activeCalendar.id,
+      nextSettings,
+      nextSchedules
+    ).catch(() => {});
+  };
+
   const selectPeriod = (nextPeriod: PeriodRange) => {
-    setData((prev) => {
-      const hasSchedule = Boolean(prev.schedules[nextPeriod.key]);
-      return {
-        settings: {
-          ...prev.settings,
-          activePeriodStart: nextPeriod.start.toISOString(),
-          activePeriodEnd: nextPeriod.end.toISOString(),
-        },
-        schedules: hasSchedule
-          ? prev.schedules
-          : {
-              ...prev.schedules,
-              [nextPeriod.key]: initializePeriodSchedule(nextPeriod),
-            },
-      };
-    });
+    const currentSchedules = activeCalendar.schedules ?? {};
+    const hasSchedule = Boolean(currentSchedules[nextPeriod.key]);
+    const nextSettings: PlannerSettings = {
+      ...activeCalendar.settings,
+      activePeriodStart: nextPeriod.start.toISOString(),
+      activePeriodEnd: nextPeriod.end.toISOString(),
+    };
+    const nextSchedules = hasSchedule
+      ? currentSchedules
+      : {
+          ...currentSchedules,
+          [nextPeriod.key]: initializePeriodSchedule(nextPeriod),
+        };
+    persistCalendarUpdate(nextSettings, nextSchedules);
   };
 
   const getScheduleForKey = (
@@ -190,72 +321,81 @@ export default function HomePage() {
   };
 
   const handleToggleAtOffice = (periodKey: string, dateKey: string) => {
-    setData((prev) => {
-      const current = getScheduleForKey(prev.schedules, periodKey);
-      const nextSchedule = { ...current };
-      if (nextSchedule[dateKey] === 'At Office') {
-        nextSchedule[dateKey] = 'No Show';
-      } else {
-        nextSchedule[dateKey] = 'At Office';
-      }
-      return {
-        ...prev,
-        schedules: {
-          ...prev.schedules,
-          [periodKey]: nextSchedule,
-        },
-      };
+    if (isReadOnly) return;
+    const currentSchedules = activeCalendar.schedules ?? {};
+    const current = getScheduleForKey(currentSchedules, periodKey);
+    const nextSchedule = { ...current };
+    nextSchedule[dateKey] = nextSchedule[dateKey] === 'At Office' ? 'No Show' : 'At Office';
+    persistCalendarUpdate(activeCalendar.settings, {
+      ...currentSchedules,
+      [periodKey]: nextSchedule,
     });
   };
 
   const handleSetDayStatus = (periodKey: string, dateKey: string, status: DayStatus | null) => {
-    setData((prev) => {
-      const current = getScheduleForKey(prev.schedules, periodKey);
-      const nextSchedule = { ...current };
-      if (status === null) {
-        delete nextSchedule[dateKey];
-      } else {
-        nextSchedule[dateKey] = status;
-      }
-      return {
-        ...prev,
-        schedules: {
-          ...prev.schedules,
-          [periodKey]: nextSchedule,
-        },
-      };
+    if (isReadOnly) return;
+    const currentSchedules = activeCalendar.schedules ?? {};
+    const current = getScheduleForKey(currentSchedules, periodKey);
+    const nextSchedule = { ...current };
+    if (status === null) {
+      delete nextSchedule[dateKey];
+    } else {
+      nextSchedule[dateKey] = status;
+    }
+    persistCalendarUpdate(activeCalendar.settings, {
+      ...currentSchedules,
+      [periodKey]: nextSchedule,
     });
   };
 
   const handleBonusAmountChange = (nextAmount: number) => {
-    setData((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        bonusAmount: nextAmount,
-      },
-    }));
+    if (isReadOnly) return;
+    persistCalendarUpdate(
+      { ...activeCalendar.settings, bonusAmount: nextAmount },
+      activeCalendar.schedules ?? {}
+    );
+  };
+
+  const handleThemeChange = (nextTheme: ThemeId) => {
+    if (isReadOnly) return;
+    persistCalendarUpdate(
+      { ...activeCalendar.settings, theme: nextTheme },
+      activeCalendar.schedules ?? {}
+    );
   };
 
   const handleConfirmReset = () => {
     setConfirmResetOpen(false);
-    setData((prev) => ({
-      ...prev,
-      schedules: {
-        ...prev.schedules,
-        [activePeriod.key]: initializePeriodSchedule(activePeriod),
-      },
-    }));
+    if (isReadOnly) return;
+    persistCalendarUpdate(activeCalendar.settings, {
+      ...(activeCalendar.schedules ?? {}),
+      [activePeriod.key]: initializePeriodSchedule(activePeriod),
+    });
   };
 
-  const handleThemeChange = (nextTheme: ThemeId) => {
-    setData((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        theme: nextTheme,
-      },
-    }));
+  const handleCreateCalendar = async (name: string) => {
+    const newId = await createCalendarDoc(user, name);
+    setActiveCalendarId(newId);
+  };
+
+  const handleRenameCalendar = async (id: string, name: string) => {
+    await renameCalendarDoc(id, name);
+  };
+
+  const handleDeleteCalendar = async (id: string) => {
+    await deleteCalendarDoc(id);
+    if (activeCalendarId === id) {
+      const remaining = allCalendars.filter((c) => c.id !== id);
+      setActiveCalendarId(remaining[0]?.id ?? '');
+    }
+  };
+
+  const handleSaveSharing = async (
+    sharedWith: string[],
+    sharedRoles: Record<string, ShareRole>,
+    linkAccess: LinkAccess
+  ) => {
+    await updateCalendarSharing(activeCalendar.id, sharedWith, sharedRoles, linkAccess);
   };
 
   const handleCopySummary = async () => {
@@ -265,7 +405,7 @@ export default function HomePage() {
       metrics,
       cycle,
       evaluation,
-      data.settings.bonusAmount
+      activeCalendar.settings?.bonusAmount ?? 0
     );
     try {
       await navigator.clipboard.writeText(text);
@@ -297,11 +437,12 @@ export default function HomePage() {
       });
       const shortMonth = activePeriod.start.toLocaleString('en-US', { month: 'short' });
       const year = activePeriod.start.getFullYear();
+      const safeCalName = activeCalendar.name.replace(/\s+/g, '_');
       const link = document.createElement('a');
       link.download =
         mode === 'monthly'
-          ? `WFO_Plan_Monthly_${shortMonth}_${year}.png`
-          : `WFO_Plan_Quarterly_Q${cycle.quarterNumber}_${year}.png`;
+          ? `${safeCalName}_Monthly_${shortMonth}_${year}.png`
+          : `${safeCalName}_Quarterly_Q${cycle.quarterNumber}_${year}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     } finally {
@@ -312,14 +453,31 @@ export default function HomePage() {
     }
   };
 
+  const ownedCount = allCalendars.filter((c) => c.ownerId === user.uid).length;
+
   return (
     <main className="app-backdrop">
+      <CalendarManagerBar
+        userEmail={user.email ?? ''}
+        userName={user.displayName ?? ''}
+        calendars={allCalendars}
+        activeCalendarId={activeCalendar.id}
+        activeRole={activeRole}
+        ownedCount={ownedCount}
+        onSelectCalendar={(id) => setActiveCalendarId(id)}
+        onCreateCalendar={handleCreateCalendar}
+        onRenameCalendar={handleRenameCalendar}
+        onDeleteCalendar={handleDeleteCalendar}
+        onOpenShare={() => setShareModalOpen(true)}
+        onSignOut={() => auth && signOut(auth)}
+      />
+
       <div
         ref={dashboardRef}
         className={`layout-container ${viewMode === 'quarterly' ? 'quarterly-mode' : ''} ${exporting !== null ? 'exporting-snapshot' : ''} ${exporting === 'quarterly' ? 'exporting-quarterly' : ''}`}
       >
         <SettingsPanel
-          bonusAmount={data.settings.bonusAmount}
+          bonusAmount={activeCalendar.settings?.bonusAmount ?? 10000}
           attendedCount={
             viewMode === 'monthly' ? metrics.attendedDays : evaluation.quarterAttended
           }
@@ -327,9 +485,10 @@ export default function HomePage() {
             viewMode === 'monthly' ? metrics.noShowDays : evaluation.quarterNoShow
           }
           holidayCount={metrics.holidayDays}
-          theme={data.settings.theme}
+          theme={activeTheme}
           copied={copied}
           exporting={exporting}
+          readOnly={isReadOnly}
           onBonusAmountChange={handleBonusAmountChange}
           onThemeChange={handleThemeChange}
           onExportPng={handleExportPng}
@@ -338,12 +497,13 @@ export default function HomePage() {
         />
 
         <CalendarPanel
-          theme={data.settings.theme}
+          theme={activeTheme}
           viewMode={viewMode}
           period={activePeriod}
           cycle={cycle}
           allSchedules={quarterSchedules}
           evaluation={evaluation}
+          readOnly={isReadOnly}
           onViewModeChange={setViewMode}
           onPrevPeriod={() => selectPeriod(shiftPeriod(activePeriod, -1))}
           onNextPeriod={() => selectPeriod(shiftPeriod(activePeriod, 1))}
@@ -354,7 +514,7 @@ export default function HomePage() {
         />
 
         <ResultsPanel
-          bonusAmount={data.settings.bonusAmount}
+          bonusAmount={activeCalendar.settings?.bonusAmount ?? 10000}
           activePeriod={activePeriod}
           metrics={metrics}
           cycle={cycle}
@@ -372,6 +532,13 @@ export default function HomePage() {
         message="This will reset your current month schedule back to the default suggested WFO plan and holidays."
         onCancel={() => setConfirmResetOpen(false)}
         onConfirm={handleConfirmReset}
+      />
+
+      <ShareModal
+        open={shareModalOpen}
+        calendar={activeCalendar}
+        onClose={() => setShareModalOpen(false)}
+        onSaveSharing={handleSaveSharing}
       />
     </main>
   );

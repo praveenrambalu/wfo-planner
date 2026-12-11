@@ -174,48 +174,48 @@
     linear-gradient(135deg, #e8edff 0%, #dbe4ff 50%, #cbd5e1 100%);
 }
 
-[data-theme="halloween"] {
+[data-theme="dark"] {
   --font-base: var(--font-jakarta), system-ui, sans-serif;
-  --font-heading: var(--font-rubik), system-ui, sans-serif;
+  --font-heading: var(--font-jakarta), system-ui, sans-serif;
 
-  --bg-main: #0f0914;
-  --text-main: #f3f0f7;
-  --text-muted: #a79bb7;
-  --text-light: #7c6f8e;
+  --bg-main: #0b0f19;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-light: #64748b;
 
-  --color-indigo: #f97316;
-  --color-indigo-hover: #ea580c;
-  --color-indigo-light: rgba(249, 115, 22, 0.2);
-  --color-indigo-shadow: rgba(249, 115, 22, 0.35);
+  --color-indigo: #6366f1;
+  --color-indigo-hover: #4f46e5;
+  --color-indigo-light: rgba(99, 102, 241, 0.22);
+  --color-indigo-shadow: rgba(99, 102, 241, 0.35);
 
-  --color-success: #2dd4bf;
-  --color-success-bg: rgba(45, 212, 191, 0.16);
-  --color-success-text: #5eead4;
-  --color-warning: #fbbf24;
-  --color-warning-bg: rgba(251, 191, 36, 0.16);
+  --color-success: #22c55e;
+  --color-success-bg: rgba(34, 197, 94, 0.16);
+  --color-success-text: #86efac;
+  --color-warning: #f59e0b;
+  --color-warning-bg: rgba(245, 158, 11, 0.16);
   --color-warning-text: #fde68a;
-  --color-danger: #f43f5e;
-  --color-danger-bg: rgba(244, 63, 94, 0.18);
-  --color-danger-text: #fda4af;
+  --color-danger: #ef4444;
+  --color-danger-bg: rgba(239, 68, 68, 0.18);
+  --color-danger-text: #fca5a5;
 
-  --color-available-bg: rgba(34, 18, 52, 0.72);
-  --color-available-border: rgba(168, 85, 247, 0.28);
-  --color-weekend-bg: rgba(20, 10, 32, 0.65);
-  --color-weekend-text: #6b5c82;
+  --color-available-bg: rgba(30, 41, 59, 0.72);
+  --color-available-border: rgba(71, 85, 105, 0.55);
+  --color-weekend-bg: rgba(15, 23, 42, 0.72);
+  --color-weekend-text: #64748b;
 
-  --card-bg: linear-gradient(145deg, rgba(32, 16, 48, 0.78) 0%, rgba(48, 22, 74, 0.65) 50%, rgba(24, 10, 38, 0.72) 100%);
-  --card-border: 1px solid rgba(249, 115, 22, 0.38);
+  --card-bg: linear-gradient(145deg, rgba(15, 23, 42, 0.84) 0%, rgba(30, 41, 59, 0.74) 100%);
+  --card-border: 1px solid rgba(148, 163, 184, 0.2);
   --card-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.65);
   --card-glass-backdrop: blur(18px) saturate(140%);
-  --surface-sub: rgba(24, 11, 38, 0.65);
-  --surface-sub-border: rgba(168, 85, 247, 0.25);
-  --divider-color: rgba(168, 85, 247, 0.24);
+  --surface-sub: rgba(15, 23, 42, 0.65);
+  --surface-sub-border: rgba(71, 85, 105, 0.45);
+  --divider-color: rgba(71, 85, 105, 0.4);
 
   --bg-scene:
-    radial-gradient(circle at 20% 20%, rgba(249, 115, 22, 0.22) 0%, transparent 40%),
-    radial-gradient(circle at 80% 18%, rgba(168, 85, 247, 0.28) 0%, transparent 45%),
-    radial-gradient(circle at 50% 85%, rgba(45, 212, 191, 0.14) 0%, transparent 45%),
-    linear-gradient(160deg, #09050d 0%, #170c24 55%, #0e0617 100%);
+    radial-gradient(circle at 18% 20%, rgba(99, 102, 241, 0.2) 0%, transparent 42%),
+    radial-gradient(circle at 82% 22%, rgba(56, 189, 248, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 50% 85%, rgba(16, 185, 129, 0.12) 0%, transparent 45%),
+    linear-gradient(160deg, #050811 0%, #0f172a 55%, #090d16 100%);
 }
 
 * {
@@ -238,11 +238,119 @@ body {
   width: 100%;
   background: var(--bg-scene);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 24px 20px;
   position: relative;
   overflow-x: hidden;
+  gap: 16px;
+}
+
+.calendar-manager-bar {
+  width: 100%;
+  max-width: 1280px;
+  padding: 12px 18px !important;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  z-index: 3;
+}
+
+.calendar-manager-bar.quarterly-mode {
+  max-width: 1520px;
+}
+
+.cal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--surface-sub-border);
+  background: var(--surface-sub);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.cal-pill:hover {
+  border-color: var(--color-indigo);
+}
+
+.cal-pill.active {
+  background: var(--color-indigo);
+  border-color: var(--color-indigo);
+  color: #ffffff;
+  box-shadow: 0 4px 10px var(--color-indigo-shadow);
+}
+
+.cal-inline-input {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-indigo);
+  background: var(--surface-sub);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  font-weight: 600;
+  outline: none;
+  width: 155px;
+}
+
+.auth-single-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  z-index: 2;
+}
+
+.auth-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--color-indigo-light);
+  color: var(--color-indigo);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  width: fit-content;
+}
+
+.google-signin-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 13px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--surface-sub-border);
+  background: var(--surface-sub);
+  color: var(--text-main);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.14);
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.google-signin-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--color-indigo);
+  background: var(--color-indigo-light);
+}
+
+.google-signin-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 .layout-container {

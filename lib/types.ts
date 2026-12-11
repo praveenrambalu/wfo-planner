@@ -1,4 +1,4 @@
-export type ThemeId = 'default' | 'wfc' | 'wfa' | 'wfo' | 'halloween';
+export type ThemeId = 'default' | 'wfc' | 'wfa' | 'wfo' | 'dark';
 
 export type DayStatus =
   | 'At Office'
@@ -11,6 +11,10 @@ export type DayStatus =
 export type MascotMood = 'happy' | 'cautious' | 'warned';
 
 export type EvaluationStatus = 'safe' | 'caution' | 'danger';
+
+export type ShareRole = 'editor' | 'viewer';
+
+export type LinkAccess = 'restricted' | 'viewer' | 'editor';
 
 export interface PeriodRange {
   start: Date;
@@ -72,4 +76,19 @@ export interface PlannerSettings {
 export interface PlannerData {
   settings: PlannerSettings;
   schedules: Record<string, Record<string, DayStatus>>;
+}
+
+export interface CalendarDocument {
+  id: string;
+  name: string;
+  ownerId: string;
+  ownerEmail: string;
+  ownerName: string;
+  sharedWith: string[];
+  sharedRoles: Record<string, ShareRole>;
+  linkAccess: LinkAccess;
+  settings: PlannerSettings;
+  schedules: Record<string, Record<string, DayStatus>>;
+  createdAt?: number;
+  updatedAt?: number;
 }

@@ -59,7 +59,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="halloween"
+      data-theme="default"
       className={`${plusJakarta.variable} ${manrope.variable} ${ebGaramond.variable} ${bodoniModa.variable} ${hankenGrotesk.variable} ${rubik.variable}`}
       suppressHydrationWarning
     >
