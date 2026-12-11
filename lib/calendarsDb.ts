@@ -32,7 +32,7 @@ export function decodeEmailKey(key: string): string {
 
 export function buildDefaultCalendarPayload(
   user: User,
-  name: string
+  name: string,
 ): Omit<CalendarDocument, 'id'> {
   const initialPeriod = getPeriodForDate(new Date());
   return {
@@ -68,14 +68,14 @@ export async function upsertUserProfile(user: User): Promise<void> {
       photoURL: user.photoURL ?? null,
       updatedAt: serverTimestamp(),
     },
-    { merge: true }
+    { merge: true },
   );
 }
 
 export function subscribeUserCalendars(
   user: User,
   onUpdate: (calendars: CalendarDocument[]) => void,
-  onError?: (err: Error) => void
+  onError?: (err: Error) => void,
 ): () => void {
   if (!db) return () => {};
 
@@ -88,15 +88,18 @@ export function subscribeUserCalendars(
     sharedMap.forEach((docItem, id) => {
       if (!merged.has(id)) merged.set(id, docItem);
     });
-    const list = Array.from(merged.values()).sort((a, b) =>
-      a.name.localeCompare(b.name)
-    );
+    const list = Array.from(merged.values()).sort((a, b) => {
+      const aOwned = a.ownerId === user.uid ? 0 : 1;
+      const bOwned = b.ownerId === user.uid ? 0 : 1;
+      if (aOwned !== bOwned) return aOwned - bOwned;
+      return a.name.localeCompare(b.name);
+    });
     onUpdate(list);
   };
 
   const ownedQuery = query(
     collection(db, 'calendars'),
-    where('ownerId', '==', user.uid)
+    where('ownerId', '==', user.uid),
   );
 
   const unsubOwned = onSnapshot(
@@ -109,7 +112,7 @@ export function subscribeUserCalendars(
       });
       emit();
     },
-    (err) => onError?.(err)
+    (err) => onError?.(err),
   );
 
   const emailLower = (user.email ?? '').toLowerCase();
@@ -118,7 +121,7 @@ export function subscribeUserCalendars(
   if (emailLower) {
     const sharedQuery = query(
       collection(db, 'calendars'),
-      where('sharedWith', 'array-contains', emailLower)
+      where('sharedWith', 'array-contains', emailLower),
     );
 
     unsubShared = onSnapshot(
@@ -131,7 +134,7 @@ export function subscribeUserCalendars(
         });
         emit();
       },
-      (err) => onError?.(err)
+      (err) => onError?.(err),
     );
   }
 
@@ -144,7 +147,7 @@ export function subscribeUserCalendars(
 export function subscribeCalendarById(
   calendarId: string,
   onUpdate: (calendar: CalendarDocument | null) => void,
-  onError?: (err: Error) => void
+  onError?: (err: Error) => void,
 ): () => void {
   if (!db) return () => {};
   return onSnapshot(
@@ -157,13 +160,13 @@ export function subscribeCalendarById(
       const data = snap.data() as Omit<CalendarDocument, 'id'>;
       onUpdate({ id: snap.id, ...data });
     },
-    (err) => onError?.(err)
+    (err) => onError?.(err),
   );
 }
 
 export async function createCalendarDoc(
   user: User,
-  name: string
+  name: string,
 ): Promise<string> {
   if (!db) throw new Error('Firestore is not initialized');
   const payload = buildDefaultCalendarPayload(user, name);
@@ -178,7 +181,7 @@ export async function createCalendarDoc(
 export async function updateCalendarSettingsAndSchedules(
   calendarId: string,
   settings: PlannerSettings,
-  schedules: Record<string, Record<string, DayStatus>>
+  schedules: Record<string, Record<string, DayStatus>>,
 ): Promise<void> {
   if (!db) return;
   await updateDoc(doc(db, 'calendars', calendarId), {
@@ -190,7 +193,7 @@ export async function updateCalendarSettingsAndSchedules(
 
 export async function renameCalendarDoc(
   calendarId: string,
-  name: string
+  name: string,
 ): Promise<void> {
   if (!db) return;
   await updateDoc(doc(db, 'calendars', calendarId), {
@@ -208,7 +211,7 @@ export async function updateCalendarSharing(
   calendarId: string,
   sharedWith: string[],
   sharedRoles: Record<string, ShareRole>,
-  linkAccess: LinkAccess
+  linkAccess: LinkAccess,
 ): Promise<void> {
   if (!db) return;
   await updateDoc(doc(db, 'calendars', calendarId), {
@@ -221,7 +224,7 @@ export async function updateCalendarSharing(
 
 export function getUserAccessRole(
   calendar: CalendarDocument,
-  user: User
+  user: User,
 ): 'owner' | ShareRole | null {
   if (calendar.ownerId === user.uid) return 'owner';
   const emailLower = (user.email ?? '').toLowerCase();
