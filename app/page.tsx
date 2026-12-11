@@ -70,6 +70,7 @@ export default function HomePage() {
   const [viewMode, setViewMode] = useState<CalendarViewMode>('monthly');
   const [viewOnlyLock, setViewOnlyLock] = useState(true);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [pendingDeleteCalendar, setPendingDeleteCalendar] = useState<CalendarDocument | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState<'monthly' | 'quarterly' | null>(null);
@@ -403,6 +404,14 @@ export default function HomePage() {
   };
 
   const handleDeleteCalendar = async (id: string) => {
+    const target = allCalendars.find((c) => c.id === id) ?? null;
+    setPendingDeleteCalendar(target);
+  };
+
+  const handleConfirmDeleteCalendar = async () => {
+    if (!pendingDeleteCalendar) return;
+    const id = pendingDeleteCalendar.id;
+    setPendingDeleteCalendar(null);
     await deleteCalendarDoc(id);
     if (activeCalendarId === id) {
       const remaining = allCalendars.filter((c) => c.id !== id);
@@ -480,6 +489,7 @@ export default function HomePage() {
       <CalendarManagerBar
         userEmail={user.email ?? ''}
         userName={user.displayName ?? ''}
+        userPhotoUrl={user.photoURL ?? null}
         calendars={allCalendars}
         activeCalendarId={activeCalendar.id}
         activeRole={activeRole}
@@ -555,6 +565,17 @@ export default function HomePage() {
         message="This will reset your current month schedule back to the default suggested WFO plan and holidays."
         onCancel={() => setConfirmResetOpen(false)}
         onConfirm={handleConfirmReset}
+      />
+
+      <ConfirmModal
+        open={pendingDeleteCalendar !== null}
+        title="Delete Calendar?"
+        message={`This will permanently delete "${pendingDeleteCalendar?.name ?? ''}" and all its attendance data.`}
+        confirmLabel="Delete"
+        confirmTextRequired={pendingDeleteCalendar?.name}
+        danger
+        onCancel={() => setPendingDeleteCalendar(null)}
+        onConfirm={handleConfirmDeleteCalendar}
       />
 
       <ShareModal
