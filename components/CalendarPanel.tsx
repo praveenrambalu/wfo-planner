@@ -15,6 +15,7 @@ import {
   Plane,
   ShieldCheck,
   Sparkles,
+  Star,
   Umbrella,
   X,
   XCircle,
@@ -24,6 +25,7 @@ import {
   formatContextDate,
   formatTooltipDate,
   getCalendarGridSlots,
+  toDateKey,
 } from '@/lib/periods';
 import { THEMES } from '@/lib/themes';
 import {
@@ -164,6 +166,7 @@ export function CalendarPanel({
   const renderMonthGrid = (targetPeriod: PeriodRange, compact = false) => {
     const slots = getCalendarGridSlots(targetPeriod);
     const schedule = allSchedules[targetPeriod.key] ?? {};
+    const todayKey = toDateKey(new Date());
 
     return (
       <>
@@ -221,6 +224,7 @@ export function CalendarPanel({
               icon = <Sparkles className={iconSize} />;
             }
 
+            const isToday = dateKey === todayKey;
             const isSelected =
               !readOnly &&
               multiSelectMode &&
@@ -231,7 +235,7 @@ export function CalendarPanel({
                 key={dateKey}
                 type="button"
                 disabled={slot.isWeekend}
-                className={`calendar-cell ${cellClass} ${isSelected ? 'selected-multi' : ''}`}
+                className={`calendar-cell ${cellClass} ${isToday ? 'today-cell' : ''} ${isSelected ? 'selected-multi' : ''}`}
                 onClick={() => {
                   if (slot.isWeekend || readOnly) return;
                   if (multiSelectMode) {
@@ -271,9 +275,22 @@ export function CalendarPanel({
                   }
                 }}
               >
-                <span className="cell-date-num">{date.getDate()}</span>
+                <span className="cell-date-num flex items-center gap-1">
+                  <span>{date.getDate()}</span>
+                  {isToday && (
+                    <Star
+                      className="today-star-icon"
+                      fill="#f59e0b"
+                      stroke="#b45309"
+                      strokeWidth={2}
+                      aria-label="Today"
+                    />
+                  )}
+                </span>
                 {icon && <span className="cell-icon-box">{icon}</span>}
-                <span className="cell-tooltip">{tooltipLabel}</span>
+                <span className="cell-tooltip">
+                  {isToday ? `${tooltipLabel} • Today` : tooltipLabel}
+                </span>
               </button>
             );
           })}
