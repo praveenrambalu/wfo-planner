@@ -75,7 +75,7 @@ export function SettingsPanel({
       </div>
 
       <div className="mb-3">
-        <span className="field-label">OFFICE DAYS ATTENDED</span>
+        <span className="field-label">COMPLIANCE</span>
         <div className="readout-box">
           <Building2 className="w-4 h-4 shrink-0" style={{ color: 'var(--color-success)' }} />
           <span>{attendedCount} days (Gain)</span>
@@ -83,7 +83,7 @@ export function SettingsPanel({
       </div>
 
       <div className="mb-3">
-        <span className="field-label field-label-danger">NO SHOW</span>
+        <span className="field-label field-label-danger">NON COMPLIANCE</span>
         <div className="readout-box">
           <XCircle className="w-4 h-4 shrink-0" style={{ color: 'var(--color-danger)' }} />
           <span>{noShowCount} days (Loss)</span>
