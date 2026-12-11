@@ -765,8 +765,30 @@ body {
   max-width: 1520px;
 }
 
+.calendar-cell.selected-multi {
+  outline: 2.5px solid var(--color-indigo);
+  outline-offset: -2px;
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 3px var(--color-indigo-light);
+}
+
+.bulk-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sub);
+  border: 1px solid var(--color-indigo);
+}
+
 .layout-container.exporting-snapshot .settings-panel,
-.layout-container.exporting-snapshot .view-tabs {
+.layout-container.exporting-snapshot .view-tabs,
+.layout-container.exporting-snapshot .bulk-action-bar,
+.layout-container.exporting-snapshot .multi-select-toggle {
   display: none !important;
 }
 

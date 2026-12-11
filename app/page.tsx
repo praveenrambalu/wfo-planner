@@ -349,6 +349,25 @@ export default function HomePage() {
     });
   };
 
+  const handleBulkSetDayStatus = (
+    targets: Array<{ periodKey: string; dateKey: string }>,
+    status: DayStatus | null
+  ) => {
+    if (isReadOnly || targets.length === 0) return;
+    const nextSchedules = { ...(activeCalendar.schedules ?? {}) };
+    for (const { periodKey, dateKey } of targets) {
+      const current = getScheduleForKey(nextSchedules, periodKey);
+      const updated = { ...current };
+      if (status === null) {
+        delete updated[dateKey];
+      } else {
+        updated[dateKey] = status;
+      }
+      nextSchedules[periodKey] = updated;
+    }
+    persistCalendarUpdate(activeCalendar.settings, nextSchedules);
+  };
+
   const handleBonusAmountChange = (nextAmount: number) => {
     if (isReadOnly) return;
     persistCalendarUpdate(
@@ -514,6 +533,7 @@ export default function HomePage() {
           onNextQuarter={() => selectPeriod(shiftPeriod(activePeriod, 3))}
           onToggleAtOffice={handleToggleAtOffice}
           onSetDayStatus={handleSetDayStatus}
+          onBulkSetDayStatus={handleBulkSetDayStatus}
         />
 
         <ResultsPanel
