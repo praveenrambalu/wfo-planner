@@ -88,9 +88,12 @@ export function subscribeUserCalendars(
     sharedMap.forEach((docItem, id) => {
       if (!merged.has(id)) merged.set(id, docItem);
     });
-    const list = Array.from(merged.values()).sort((a, b) =>
-      a.name.localeCompare(b.name)
-    );
+    const list = Array.from(merged.values()).sort((a, b) => {
+      const aOwned = a.ownerId === user.uid ? 0 : 1;
+      const bOwned = b.ownerId === user.uid ? 0 : 1;
+      if (aOwned !== bOwned) return aOwned - bOwned;
+      return a.name.localeCompare(b.name);
+    });
     onUpdate(list);
   };
 
