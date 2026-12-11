@@ -9,7 +9,7 @@ import {
   Circle,
   Clock,
   Coffee,
-  Ghost,
+  Moon,
   Palmtree,
   Plane,
   ShieldCheck,
@@ -42,6 +42,7 @@ interface CalendarPanelProps {
   cycle: EvaluationCycleInfo;
   allSchedules: Record<string, Record<string, DayStatus>>;
   evaluation: CycleEvaluation;
+  readOnly?: boolean;
   onViewModeChange: (mode: CalendarViewMode) => void;
   onPrevPeriod: () => void;
   onNextPeriod: () => void;
@@ -64,7 +65,7 @@ interface ContextMenuState {
 function getAtOfficeIcon(theme: ThemeId, className = 'w-4 h-4') {
   if (theme === 'wfc') return <Coffee className={className} />;
   if (theme === 'wfa') return <Palmtree className={className} />;
-  if (theme === 'halloween') return <Ghost className={className} />;
+  if (theme === 'dark') return <Moon className={className} />;
   return <Building2 className={className} />;
 }
 
@@ -75,6 +76,7 @@ export function CalendarPanel({
   cycle,
   allSchedules,
   evaluation,
+  readOnly = false,
   onViewModeChange,
   onPrevPeriod,
   onNextPeriod,
@@ -86,8 +88,18 @@ export function CalendarPanel({
   const themeMeta = THEMES[theme];
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [showSpeech, setShowSpeech] = useState(false);
+  const [speechIdx, setSpeechIdx] = useState(0);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const pickRandomSpeech = () => {
+    const count = themeMeta.speech[evaluation.mood].length;
+    if (count <= 1) {
+      setSpeechIdx(0);
+      return;
+    }
+    setSpeechIdx(Math.floor(Math.random() * count));
+  };
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -185,17 +197,17 @@ export function CalendarPanel({
                 disabled={slot.isWeekend}
                 className={`calendar-cell ${cellClass}`}
                 onClick={() => {
-                  if (!slot.isWeekend) {
+                  if (!slot.isWeekend && !readOnly) {
                     onToggleAtOffice(targetPeriod.key, dateKey);
                   }
                 }}
                 onContextMenu={(e) => {
-                  if (slot.isWeekend) return;
+                  if (slot.isWeekend || readOnly) return;
                   e.preventDefault();
                   openContextMenuAt(targetPeriod.key, dateKey, date, e.clientX, e.clientY);
                 }}
                 onTouchStart={(e) => {
-                  if (slot.isWeekend) return;
+                  if (slot.isWeekend || readOnly) return;
                   const touch = e.touches[0];
                   longPressTimerRef.current = setTimeout(() => {
                     openContextMenuAt(
@@ -232,7 +244,7 @@ export function CalendarPanel({
   };
 
   const speechLines = themeMeta.speech[evaluation.mood];
-  const speechText = speechLines[0];
+  const speechText = speechLines[speechIdx % speechLines.length];
 
   return (
     <section className="card calendar-panel">
@@ -358,9 +370,15 @@ export function CalendarPanel({
       {theme !== 'default' && (
         <div
           className="card-mascot-wrapper"
-          onMouseEnter={() => setShowSpeech(true)}
+          onMouseEnter={() => {
+            pickRandomSpeech();
+            setShowSpeech(true);
+          }}
           onMouseLeave={() => setShowSpeech(false)}
-          onClick={() => setShowSpeech((prev) => !prev)}
+          onClick={() => {
+            pickRandomSpeech();
+            setShowSpeech((prev) => !prev);
+          }}
         >
           {showSpeech && <div className="mascot-speech-bubble">{speechText}</div>}
           <MascotIllustration theme={theme} mood={evaluation.mood} size={135} />

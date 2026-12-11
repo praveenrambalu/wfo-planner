@@ -23,7 +23,7 @@ export function MascotIllustration({ theme, mood, size = 132 }: MascotIllustrati
   const isHappy = mood === 'happy';
   const isCautious = mood === 'cautious';
 
-  if (theme === 'halloween') {
+  if (theme === 'dark') {
     return (
       <svg
         width={size}
@@ -31,41 +31,32 @@ export function MascotIllustration({ theme, mood, size = 132 }: MascotIllustrati
         viewBox="0 0 140 140"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        aria-label={`Spooky mascot (${mood})`}
+        aria-label={`Dark mode owl mascot (${mood})`}
       >
-        {/* Witch hat */}
-        <path d="M40 46L70 10L98 46H40Z" fill="#3B0764" stroke="#F97316" strokeWidth="2.5" />
-        <ellipse cx="70" cy="46" rx="40" ry="9" fill="#581C87" stroke="#F97316" strokeWidth="2.5" />
-        <path d="M52 38H88L91 44H49L52 38Z" fill="#F97316" />
-        {/* Pumpkin body */}
-        <ellipse cx="70" cy="90" rx="44" ry="36" fill="#EA580C" />
-        <ellipse cx="70" cy="90" rx="30" ry="36" fill="#F97316" />
-        <ellipse cx="70" cy="90" rx="15" ry="36" fill="#FB923C" />
-        {/* Eyes */}
+        <circle cx="70" cy="72" r="48" fill="#1E293B" stroke="#6366F1" strokeWidth="2.5" />
+        <path d="M40 44L48 24L60 40Z" fill="#4F46E5" />
+        <path d="M100 44L92 24L80 40Z" fill="#4F46E5" />
+        <ellipse cx="70" cy="76" rx="34" ry="32" fill="#334155" />
+        <ellipse cx="70" cy="86" rx="22" ry="18" fill="#475569" />
+        <circle cx="55" cy="64" r="12" fill="#F8FAFC" />
+        <circle cx="85" cy="64" r="12" fill="#F8FAFC" />
         {isHappy ? (
           <>
-            <polygon points="48,80 58,72 62,84" fill="#FEF08A" />
-            <polygon points="92,80 82,72 78,84" fill="#FEF08A" />
-            <path
-              d="M48 98C56 108 84 108 92 98"
-              stroke="#FEF08A"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
+            <path d="M49 64C52 59 58 59 61 64" stroke="#0F172A" strokeWidth="3" strokeLinecap="round" />
+            <path d="M79 64C82 59 88 59 91 64" stroke="#0F172A" strokeWidth="3" strokeLinecap="round" />
           </>
         ) : isCautious ? (
           <>
-            <circle cx="55" cy="80" r="6" fill="#FEF08A" />
-            <circle cx="85" cy="80" r="6" fill="#FEF08A" />
-            <line x1="52" y1="101" x2="88" y2="101" stroke="#FEF08A" strokeWidth="4" strokeLinecap="round" />
+            <circle cx="55" cy="64" r="5" fill="#0F172A" />
+            <circle cx="85" cy="64" r="5" fill="#0F172A" />
           </>
         ) : (
           <>
-            <path d="M46 76L62 84L46 88Z" fill="#FEF08A" />
-            <path d="M94 76L78 84L94 88Z" fill="#FEF08A" />
-            <path d="M48 106L58 98L68 106L78 98L92 106" stroke="#FEF08A" strokeWidth="4" strokeLinecap="round" />
+            <circle cx="55" cy="65" r="5.5" fill="#EF4444" />
+            <circle cx="85" cy="65" r="5.5" fill="#EF4444" />
           </>
         )}
+        <polygon points="65,72 75,72 70,80" fill="#F59E0B" />
       </svg>
     );
   }

@@ -136,11 +136,11 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
       ],
     },
   },
-  halloween: {
-    id: 'halloween',
-    chipLabel: 'Spooky',
-    title: 'Haunted Quota',
-    mascotName: 'Spooky Pumpkin',
+  dark: {
+    id: 'dark',
+    chipLabel: 'Dark',
+    title: 'WFO Planner',
+    mascotName: 'Night Owl',
     legend: {
       planned: 'Planned',
       available: 'Available',
@@ -168,4 +168,4 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
   },
 };
 
-export const SELECTABLE_THEMES: ThemeId[] = ['wfc', 'wfa', 'wfo', 'halloween'];
+export const SELECTABLE_THEMES: ThemeId[] = ['wfc', 'wfa', 'wfo', 'dark'];

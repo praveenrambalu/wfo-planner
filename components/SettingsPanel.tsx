@@ -23,6 +23,7 @@ interface SettingsPanelProps {
   theme: ThemeId;
   copied: boolean;
   exporting: 'monthly' | 'quarterly' | null;
+  readOnly?: boolean;
   onBonusAmountChange: (nextAmount: number) => void;
   onThemeChange: (nextTheme: ThemeId) => void;
   onExportPng: (mode: 'monthly' | 'quarterly') => void;
@@ -38,6 +39,7 @@ export function SettingsPanel({
   theme,
   copied,
   exporting,
+  readOnly = false,
   onBonusAmountChange,
   onThemeChange,
   onExportPng,
@@ -59,6 +61,7 @@ export function SettingsPanel({
             type="number"
             min={0}
             step="any"
+            disabled={readOnly}
             value={bonusAmount === 0 ? '' : bonusAmount}
             placeholder="Enter bonus amount"
             onChange={(e) => {
@@ -172,6 +175,7 @@ export function SettingsPanel({
           <button
             type="button"
             className="action-btn"
+            disabled={readOnly}
             onClick={onRequestReset}
             title="Reset schedule"
             aria-label="Reset schedule"
