@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { signInWithPopup } from 'firebase/auth';
 import { Calendar, Lock, ShieldAlert, Sparkles } from 'lucide-react';
 import { auth, googleProvider, isFirebaseConfigured } from '@/lib/firebase';
@@ -31,14 +31,54 @@ function GoogleLogo() {
   );
 }
 
+const THEME_STORAGE_KEY = 'wfo-planner-theme';
+const THEME_EVENT = 'wfo-theme-change';
+
+function subscribeTheme(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener(THEME_EVENT, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(THEME_EVENT, callback);
+  };
+}
+
+function getThemeSnapshot(): ThemeId {
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === 'default' || raw === 'wfc' || raw === 'wfa' || raw === 'wfo' || raw === 'dark') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'default';
+}
+
+function getThemeServerSnapshot(): ThemeId {
+  return 'default';
+}
+
 export function AuthScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [previewTheme, setPreviewTheme] = useState<ThemeId>('default');
+  const previewTheme = useSyncExternalStore(
+    subscribeTheme,
+    getThemeSnapshot,
+    getThemeServerSnapshot
+  );
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', previewTheme);
+  }, [previewTheme]);
 
   const handlePreviewTheme = (nextTheme: ThemeId) => {
-    setPreviewTheme(nextTheme);
-    document.documentElement.setAttribute('data-theme', nextTheme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+      window.dispatchEvent(new Event(THEME_EVENT));
+    } catch {
+      // Ignore storage errors
+    }
   };
 
   if (!isFirebaseConfigured) {

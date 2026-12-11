@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { User, onAuthStateChanged, signOut } from 'firebase/auth';
 import { AuthScreen } from '@/components/AuthScreen';
 import { CalendarManagerBar } from '@/components/CalendarManagerBar';
@@ -44,6 +44,9 @@ import {
   ThemeId,
 } from '@/lib/types';
 
+const THEME_STORAGE_KEY = 'wfo-planner-theme';
+const THEME_EVENT = 'wfo-theme-change';
+
 function normalizeTheme(rawTheme: unknown): ThemeId {
   if (
     rawTheme === 'default' ||
@@ -54,6 +57,27 @@ function normalizeTheme(rawTheme: unknown): ThemeId {
   ) {
     return rawTheme;
   }
+  return 'default';
+}
+
+function subscribeTheme(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener(THEME_EVENT, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(THEME_EVENT, callback);
+  };
+}
+
+function getThemeSnapshot(): ThemeId {
+  try {
+    return normalizeTheme(localStorage.getItem(THEME_STORAGE_KEY));
+  } catch {
+    return 'default';
+  }
+}
+
+function getThemeServerSnapshot(): ThemeId {
   return 'default';
 }
 
@@ -170,9 +194,10 @@ export default function HomePage() {
 
   const isReadOnly = activeRole === 'viewer' || viewOnlyLock;
 
-  const activeTheme: ThemeId = useMemo(
-    () => normalizeTheme(activeCalendar?.settings?.theme),
-    [activeCalendar]
+  const activeTheme = useSyncExternalStore(
+    subscribeTheme,
+    getThemeSnapshot,
+    getThemeServerSnapshot
   );
 
   useEffect(() => {
@@ -378,11 +403,12 @@ export default function HomePage() {
   };
 
   const handleThemeChange = (nextTheme: ThemeId) => {
-    if (isReadOnly) return;
-    persistCalendarUpdate(
-      { ...activeCalendar.settings, theme: nextTheme },
-      activeCalendar.schedules ?? {}
-    );
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+      window.dispatchEvent(new Event(THEME_EVENT));
+    } catch {
+      // Ignore storage errors
+    }
   };
 
   const handleConfirmReset = () => {
