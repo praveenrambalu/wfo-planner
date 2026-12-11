@@ -2,12 +2,44 @@
 
 import React, { useState } from 'react';
 import { signInWithPopup } from 'firebase/auth';
-import { Calendar, LogIn, ShieldAlert } from 'lucide-react';
+import { Calendar, Lock, ShieldAlert, Sparkles } from 'lucide-react';
 import { auth, googleProvider, isFirebaseConfigured } from '@/lib/firebase';
+import { SELECTABLE_THEMES, THEMES } from '@/lib/themes';
+import { ThemeId } from '@/lib/types';
+import { MascotIllustration, MascotThumbnail } from './MascotIllustration';
+
+function GoogleLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
+  );
+}
 
 export function AuthScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [previewTheme, setPreviewTheme] = useState<ThemeId>('default');
+
+  const handlePreviewTheme = (nextTheme: ThemeId) => {
+    setPreviewTheme(nextTheme);
+    document.documentElement.setAttribute('data-theme', nextTheme);
+  };
 
   if (!isFirebaseConfigured) {
     return (
@@ -57,41 +89,92 @@ NEXT_PUBLIC_FIREBASE_APP_ID=...`}
     }
   };
 
+  const themeTitle = THEMES[previewTheme].title;
+
   return (
     <main className="app-backdrop">
-      <div className="card max-w-sm w-full" style={{ padding: '28px' }}>
-        <div className="flex items-center gap-3 mb-4">
-          <span
-            className="w-10 h-10 rounded-xl flex items-center justify-center"
-            style={{ background: 'var(--color-indigo-light)', color: 'var(--color-indigo)' }}
-          >
-            <Calendar className="w-5 h-5" />
-          </span>
-          <div>
-            <h1 className="text-xl font-extrabold m-0">WFO Planner</h1>
-            <p className="text-xs m-0" style={{ color: 'var(--text-muted)' }}>
-              Sign in to manage and share your calendars
-            </p>
+      <section className="card auth-single-card" style={{ padding: '28px' }}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-2">
+            <span className="auth-badge">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>CLOUD SYNC</span>
+            </span>
+            <div className="flex items-center gap-2.5">
+              <span
+                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                style={{ background: 'var(--color-indigo-light)', color: 'var(--color-indigo)' }}
+              >
+                <Calendar className="w-5 h-5" />
+              </span>
+              <div>
+                <h1
+                  className="text-xl font-extrabold m-0"
+                  style={{ fontFamily: 'var(--font-heading)' }}
+                >
+                  {themeTitle}
+                </h1>
+                <p className="text-xs mt-0.5 mb-0" style={{ color: 'var(--text-muted)' }}>
+                  Sign in with Google to continue
+                </p>
+              </div>
+            </div>
           </div>
+
+          {previewTheme !== 'default' && (
+            <div className="shrink-0">
+              <MascotIllustration theme={previewTheme} mood="happy" size={64} />
+            </div>
+          )}
         </div>
 
-        {error && <div className="status-banner danger text-xs mb-3">{error}</div>}
+        {error && <div className="status-banner danger text-xs">{error}</div>}
 
         <button
           type="button"
-          className="action-btn w-full"
-          style={{
-            background: 'var(--color-indigo)',
-            borderColor: 'var(--color-indigo)',
-            color: '#ffffff',
-          }}
+          className="google-signin-btn"
           onClick={handleGoogleSignIn}
           disabled={loading}
         >
-          <LogIn className="w-4 h-4" />
+          <GoogleLogo />
           <span>{loading ? 'Signing in...' : 'Continue with Google'}</span>
         </button>
-      </div>
+
+        <div className="pt-3 border-t" style={{ borderColor: 'var(--divider-color)' }}>
+          <span className="field-label">THEME</span>
+          <div className="theme-grid">
+            {SELECTABLE_THEMES.map((id) => {
+              const meta = THEMES[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={`theme-chip ${previewTheme === id ? 'active' : ''}`}
+                  onClick={() => handlePreviewTheme(id)}
+                >
+                  <MascotThumbnail theme={id} />
+                  <span>{meta.chipLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className={`theme-default-btn ${previewTheme === 'default' ? 'active' : ''}`}
+            onClick={() => handlePreviewTheme('default')}
+          >
+            Default Theme
+          </button>
+        </div>
+
+        <div
+          className="flex items-center justify-center gap-1.5 text-[11px]"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          <Lock className="w-3 h-3" />
+          <span>Secured by Firebase Authentication &amp; Firestore</span>
+        </div>
+      </section>
     </main>
   );
 }

@@ -79,7 +79,7 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
   wfa: {
     id: 'wfa',
     chipLabel: 'Nomad',
-    title: 'Work From Anywhere',
+    title: 'WFO Index',
     mascotName: 'Nomad Fox',
     legend: {
       planned: 'Planned',
