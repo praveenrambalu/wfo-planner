@@ -68,6 +68,7 @@ export default function HomePage() {
   const [retryTick, setRetryTick] = useState(0);
 
   const [viewMode, setViewMode] = useState<CalendarViewMode>('monthly');
+  const [viewOnlyLock, setViewOnlyLock] = useState(true);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -166,7 +167,7 @@ export default function HomePage() {
     return getUserAccessRole(activeCalendar, user);
   }, [activeCalendar, user]);
 
-  const isReadOnly = activeRole === 'viewer';
+  const isReadOnly = activeRole === 'viewer' || viewOnlyLock;
 
   const activeTheme: ThemeId = useMemo(
     () => normalizeTheme(activeCalendar?.settings?.theme),
@@ -464,6 +465,8 @@ export default function HomePage() {
         activeCalendarId={activeCalendar.id}
         activeRole={activeRole}
         ownedCount={ownedCount}
+        viewOnlyLock={viewOnlyLock}
+        onToggleViewOnly={() => setViewOnlyLock((prev) => !prev)}
         onSelectCalendar={(id) => setActiveCalendarId(id)}
         onCreateCalendar={handleCreateCalendar}
         onRenameCalendar={handleRenameCalendar}
