@@ -453,7 +453,39 @@ export function CalendarPanel({
       )}
 
       {viewMode === 'monthly' ? (
-        renderMonthGrid(period, false)
+        (() => {
+          const activeMonthMetrics = evaluation.months.find(
+            (m) => m.period.key === period.key
+          )?.metrics;
+          return (
+            <>
+              {activeMonthMetrics && (
+                <div className="flex items-center justify-between gap-2 mb-3 px-1">
+                  <div>
+                    <span className="text-xs font-extrabold">{period.label}</span>
+                    <span className="text-[11px] ml-2" style={{ color: 'var(--text-muted)' }}>
+                      ({activeMonthMetrics.attendedDays}/{activeMonthMetrics.workingDays} days)
+                    </span>
+                  </div>
+                  <span
+                    className="text-xs font-extrabold px-2.5 py-0.5 rounded-full"
+                    style={{
+                      background: activeMonthMetrics.isCompliant
+                        ? 'var(--color-success-bg)'
+                        : 'var(--color-danger-bg)',
+                      color: activeMonthMetrics.isCompliant
+                        ? 'var(--color-success-text)'
+                        : 'var(--color-danger-text)',
+                    }}
+                  >
+                    {activeMonthMetrics.wfoPct}%
+                  </span>
+                </div>
+              )}
+              {renderMonthGrid(period, false)}
+            </>
+          );
+        })()
       ) : (
         <div className="quarterly-grid">
           {evaluation.months.map((item) => (
